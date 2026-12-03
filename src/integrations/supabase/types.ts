@@ -34,6 +34,7 @@ export type Database = {
           walk_in_sec: number
           walk_out_sec: number
         }
+        ComputedFields: never
         Insert: {
           alerts_sent?: string[]
           alight_name?: string | null
@@ -80,6 +81,7 @@ export type Database = {
           kind: string
           last_fired_at: string
         }
+        ComputedFields: never
         Insert: {
           count?: number
           kind: string
@@ -108,6 +110,7 @@ export type Database = {
           output_tokens: number
           region: string
         }
+        ComputedFields: never
         Insert: {
           access_key_hint?: string | null
           auth_mode: string
@@ -151,6 +154,7 @@ export type Database = {
           stop_id: string | null
           trip_id: string
         }
+        ComputedFields: never
         Insert: {
           device_id: string
           id?: number
@@ -190,6 +194,7 @@ export type Database = {
           to_lng: number | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           count?: number
           dow_mask?: number
@@ -235,6 +240,7 @@ export type Database = {
           stop_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           day_of_week: number
           hour_of_day: number
@@ -263,6 +269,7 @@ export type Database = {
           device_id: string
           token_hash: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           device_id: string
@@ -272,6 +279,28 @@ export type Database = {
           created_at?: string
           device_id?: string
           token_hash?: string
+        }
+        Relationships: []
+      }
+      device_reputation: {
+        Row: {
+          device_id: string
+          n: number
+          score: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          device_id: string
+          n: number
+          score: number
+          updated_at?: string
+        }
+        Update: {
+          device_id?: string
+          n?: number
+          score?: number
+          updated_at?: string
         }
         Relationships: []
       }
@@ -286,6 +315,7 @@ export type Database = {
           stop_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           day_of_week: number
           hour_of_day: number
@@ -319,6 +349,7 @@ export type Database = {
           stop_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           day_of_week: number
           hour_of_day: number
@@ -352,6 +383,7 @@ export type Database = {
           status: string
           template_name: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           error_message?: string | null
@@ -384,6 +416,7 @@ export type Database = {
           transactional_email_ttl_minutes: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           auth_email_ttl_minutes?: number
           batch_size?: number
@@ -412,6 +445,7 @@ export type Database = {
           token: string
           used_at: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email: string
@@ -438,6 +472,7 @@ export type Database = {
           last_seen_at: string
           platform: string
         }
+        ComputedFields: never
         Insert: {
           app_version?: string | null
           created_at?: string
@@ -469,6 +504,7 @@ export type Database = {
           sample_count: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           day_of_week: number
           hour_of_day: number
@@ -504,6 +540,7 @@ export type Database = {
           stop_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           bunching_count?: number
           day_of_week: number
@@ -536,21 +573,22 @@ export type Database = {
           id: number
           is_active: boolean
           name: string
-          params: Json
+          params: NonNullable<Json>
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: number
           is_active?: boolean
           name: string
-          params?: Json
+          params?: NonNullable<Json>
         }
         Update: {
           created_at?: string
           id?: number
           is_active?: boolean
           name?: string
-          params?: Json
+          params?: NonNullable<Json>
         }
         Relationships: []
       }
@@ -573,6 +611,7 @@ export type Database = {
           user_id: string
           valid_until: string | null
         }
+        ComputedFields: never
         Insert: {
           balance_eur?: number
           balance_updated_at?: string | null
@@ -621,6 +660,7 @@ export type Database = {
           stop_id: string
           trip_id: string
         }
+        ComputedFields: never
         Insert: {
           last_delay_sec?: number
           last_predicted_arrival: string
@@ -646,16 +686,17 @@ export type Database = {
           fetched_at: string
           id: number
           key: string
-          payload: Json
+          payload: NonNullable<Json>
           scope: string
           source: string
           ttl_seconds: number
         }
+        ComputedFields: never
         Insert: {
           fetched_at?: string
           id?: number
           key: string
-          payload: Json
+          payload: NonNullable<Json>
           scope?: string
           source: string
           ttl_seconds?: number
@@ -664,7 +705,7 @@ export type Database = {
           fetched_at?: string
           id?: number
           key?: string
-          payload?: Json
+          payload?: NonNullable<Json>
           scope?: string
           source?: string
           ttl_seconds?: number
@@ -682,6 +723,7 @@ export type Database = {
           p256dh: string
           user_agent: string | null
         }
+        ComputedFields: never
         Insert: {
           auth: string
           created_at?: string
@@ -717,6 +759,7 @@ export type Database = {
           speed_mps: number | null
           trip_id: string
         }
+        ComputedFields: never
         Insert: {
           accuracy_m?: number | null
           bearing?: number | null
@@ -751,6 +794,7 @@ export type Database = {
           trip_id: string
           window_start: string
         }
+        ComputedFields: never
         Insert: {
           device_count?: number
           id?: number
@@ -777,6 +821,7 @@ export type Database = {
           updated_at: string
           window_start: string
         }
+        ComputedFields: never
         Insert: {
           id?: number
           load_index?: number
@@ -807,6 +852,7 @@ export type Database = {
           stop_id: string
           trip_id: string
         }
+        ComputedFields: never
         Insert: {
           captured_at?: string
           delay_sec?: number
@@ -839,6 +885,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           address?: string | null
           created_at?: string
@@ -870,20 +917,21 @@ export type Database = {
           id: string
           last_check_at: string | null
           notified_at: string | null
-          plan_json: Json
+          plan_json: NonNullable<Json>
           push_subscription_id: string | null
           remind_at_unix: number
           status: string
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           arrive_by_unix: number
           created_at?: string
           id?: string
           last_check_at?: string | null
           notified_at?: string | null
-          plan_json: Json
+          plan_json: NonNullable<Json>
           push_subscription_id?: string | null
           remind_at_unix: number
           status?: string
@@ -896,7 +944,7 @@ export type Database = {
           id?: string
           last_check_at?: string | null
           notified_at?: string | null
-          plan_json?: Json
+          plan_json?: NonNullable<Json>
           push_subscription_id?: string | null
           remind_at_unix?: number
           status?: string
@@ -918,6 +966,7 @@ export type Database = {
           to_stop_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           day_of_week: number
           from_stop_id: string
@@ -956,6 +1005,7 @@ export type Database = {
           to_stop_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           day_of_week: number
           from_stop_id: string
@@ -997,6 +1047,7 @@ export type Database = {
           status: string
           token: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           destination_label: string
@@ -1031,6 +1082,68 @@ export type Database = {
         }
         Relationships: []
       }
+      stop_skip_reports: {
+        Row: {
+          device_id: string
+          id: string
+          reported_at: string
+          route_id: string | null
+          stop_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          device_id: string
+          id?: string
+          reported_at?: string
+          route_id?: string | null
+          stop_id: string
+        }
+        Update: {
+          device_id?: string
+          id?: string
+          reported_at?: string
+          route_id?: string | null
+          stop_id?: string
+        }
+        Relationships: []
+      }
+      stop_skip_visits: {
+        Row: {
+          classified_at: string
+          day_of_week: number | null
+          dwell_sec: number
+          hour_of_day: number | null
+          id: string
+          outcome: string
+          route_id: string
+          stop_id: string
+          trip_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          classified_at?: string
+          day_of_week?: number | null
+          dwell_sec?: number
+          hour_of_day?: number | null
+          id?: string
+          outcome: string
+          route_id: string
+          stop_id: string
+          trip_id: string
+        }
+        Update: {
+          classified_at?: string
+          day_of_week?: number | null
+          dwell_sec?: number
+          hour_of_day?: number | null
+          id?: string
+          outcome?: string
+          route_id?: string
+          stop_id?: string
+          trip_id?: string
+        }
+        Relationships: []
+      }
       subscriptions: {
         Row: {
           cancel_at_period_end: boolean
@@ -1047,6 +1160,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           cancel_at_period_end?: boolean
           created_at?: string
@@ -1087,6 +1201,7 @@ export type Database = {
           metadata: Json | null
           reason: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email: string
@@ -1108,15 +1223,16 @@ export type Database = {
           device_id: string
           id: number
           kind: string
-          payload: Json
+          payload: NonNullable<Json>
           processed_at: string | null
           recorded_at: string
         }
+        ComputedFields: never
         Insert: {
           device_id: string
           id?: number
           kind: string
-          payload?: Json
+          payload?: NonNullable<Json>
           processed_at?: string | null
           recorded_at?: string
         }
@@ -1124,7 +1240,7 @@ export type Database = {
           device_id?: string
           id?: number
           kind?: string
-          payload?: Json
+          payload?: NonNullable<Json>
           processed_at?: string | null
           recorded_at?: string
         }
@@ -1136,21 +1252,22 @@ export type Database = {
           id: number
           ok: boolean
           started_at: string
-          stats: Json
+          stats: NonNullable<Json>
         }
+        ComputedFields: never
         Insert: {
           finished_at?: string | null
           id?: number
           ok?: boolean
           started_at?: string
-          stats?: Json
+          stats?: NonNullable<Json>
         }
         Update: {
           finished_at?: string | null
           id?: number
           ok?: boolean
           started_at?: string
-          stats?: Json
+          stats?: NonNullable<Json>
         }
         Relationships: []
       }
@@ -1167,6 +1284,7 @@ export type Database = {
           to_route: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           at_stop_id: string
           attempts?: number
@@ -1202,6 +1320,7 @@ export type Database = {
           id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           device_id: string
           environment: string
@@ -1236,6 +1355,7 @@ export type Database = {
           owner_id: string | null
           status: string
         }
+        ComputedFields: never
         Insert: {
           display_name: string
           eta_minutes?: number | null
@@ -1288,6 +1408,7 @@ export type Database = {
           expires_at: string
           id: string
         }
+        ComputedFields: never
         Insert: {
           code: string
           created_at?: string
@@ -1329,6 +1450,7 @@ export type Database = {
           to_lng: number
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           device_id: string
           dow: number
@@ -1378,6 +1500,7 @@ export type Database = {
           to_lng: number
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           duration_sec?: number | null
@@ -1416,6 +1539,7 @@ export type Database = {
           service_date: string
           trip_id: string
         }
+        ComputedFields: never
         Insert: {
           detected_at?: string
           id?: number
@@ -1442,11 +1566,12 @@ export type Database = {
           hour: number
           id: string
           kind: string
-          planned_legs: Json
+          planned_legs: NonNullable<Json>
           recorded_at: string
           to_lat: number
           to_lng: number
         }
+        ComputedFields: never
         Insert: {
           actual_legs?: Json | null
           device_id: string
@@ -1456,7 +1581,7 @@ export type Database = {
           hour: number
           id?: string
           kind: string
-          planned_legs: Json
+          planned_legs: NonNullable<Json>
           recorded_at?: string
           to_lat: number
           to_lng: number
@@ -1470,7 +1595,7 @@ export type Database = {
           hour?: number
           id?: string
           kind?: string
-          planned_legs?: Json
+          planned_legs?: NonNullable<Json>
           recorded_at?: string
           to_lat?: number
           to_lng?: number
@@ -1488,7 +1613,7 @@ export type Database = {
           destination_lng: number
           expires_at: string
           id: string
-          legs: Json
+          legs: NonNullable<Json>
           note: string | null
           origin_label: string
           origin_lat: number
@@ -1498,6 +1623,7 @@ export type Database = {
           total_duration_sec: number
           transfers: number
         }
+        ComputedFields: never
         Insert: {
           arrival_unix: number
           created_at?: string
@@ -1508,7 +1634,7 @@ export type Database = {
           destination_lng: number
           expires_at?: string
           id?: string
-          legs: Json
+          legs: NonNullable<Json>
           note?: string | null
           origin_label: string
           origin_lat: number
@@ -1528,7 +1654,7 @@ export type Database = {
           destination_lng?: number
           expires_at?: string
           id?: string
-          legs?: Json
+          legs?: NonNullable<Json>
           note?: string | null
           origin_label?: string
           origin_lat?: number
@@ -1542,7 +1668,7 @@ export type Database = {
       }
       user_settings: {
         Row: {
-          accessibility_prefs: Json
+          accessibility_prefs: NonNullable<Json>
           consent_analytics: boolean
           consent_cookies_at: string | null
           created_at: string
@@ -1553,8 +1679,9 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
-          accessibility_prefs?: Json
+          accessibility_prefs?: NonNullable<Json>
           consent_analytics?: boolean
           consent_cookies_at?: string | null
           created_at?: string
@@ -1566,7 +1693,7 @@ export type Database = {
           user_id: string
         }
         Update: {
-          accessibility_prefs?: Json
+          accessibility_prefs?: NonNullable<Json>
           consent_analytics?: boolean
           consent_cookies_at?: string | null
           created_at?: string
@@ -1589,6 +1716,7 @@ export type Database = {
           polyline: string
           to_stop_id: string
         }
+        ComputedFields: never
         Insert: {
           computed_at?: string
           distance_m: number
@@ -1616,6 +1744,7 @@ export type Database = {
           sample_count: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           device_id: string
           mean_mps?: number
@@ -1640,6 +1769,7 @@ export type Database = {
           sample_count: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           condition: string
           hour_of_day: number
@@ -1666,14 +1796,26 @@ export type Database = {
     }
     Functions: {
       bump_alert_counter: { Args: { p_kind: string }; Returns: undefined }
-      cleanup_bus_sightings: { Args: never; Returns: undefined }
-      cleanup_pulse_signals: { Args: never; Returns: undefined }
-      cleanup_rider_fixes: { Args: never; Returns: undefined }
+      cleanup_bus_sightings: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      cleanup_pulse_signals: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      cleanup_rider_fixes: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       delete_email: {
         Args: { message_id: number; queue_name: string }
         Returns: boolean
       }
-      email_queue_dispatch: { Args: never; Returns: undefined }
+      email_queue_dispatch: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       enqueue_email: {
         Args: { payload: Json; queue_name: string }
         Returns: number
@@ -1693,7 +1835,7 @@ export type Database = {
         Returns: number
       }
       pulse_hour_strip: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           hour_of_day: number
           mean_delay_sec: number
@@ -1701,7 +1843,7 @@ export type Database = {
         }[]
       }
       pulse_route_stats: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           route_id: string
           sample_count: number
@@ -1734,12 +1876,12 @@ export type Tables<
   DefaultSchemaTableNameOrOptions extends
     | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
         DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -1763,11 +1905,11 @@ export type TablesInsert<
   DefaultSchemaTableNameOrOptions extends
     | keyof DefaultSchema["Tables"]
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -1788,11 +1930,11 @@ export type TablesUpdate<
   DefaultSchemaTableNameOrOptions extends
     | keyof DefaultSchema["Tables"]
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -1813,11 +1955,11 @@ export type Enums<
   DefaultSchemaEnumNameOrOptions extends
     | keyof DefaultSchema["Enums"]
     | { schema: keyof DatabaseWithoutInternals },
-  EnumName extends DefaultSchemaEnumNameOrOptions extends {
+  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaEnumNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -1830,11 +1972,11 @@ export type CompositeTypes<
   PublicCompositeTypeNameOrOptions extends
     | keyof DefaultSchema["CompositeTypes"]
     | { schema: keyof DatabaseWithoutInternals },
-  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
+  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
-    : never = never,
+    : never) = never,
 > = PublicCompositeTypeNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
