@@ -1,2 +1,2 @@
 
-- [ ] Take down Lovable Cloud database (pause now; permanent removal is done by the owner in settings)
+- [x] Take down Lovable Cloud database (paused; permanent removal is done by the owner in settings)
