@@ -5,7 +5,7 @@
 // as the detail list under that strip. SEO metadata + JSON-LD are kept
 // for indexability only.
 
-import { createFileRoute, Link, notFound, useRouter } from "@tanstack/react-router";
+import { createFileRoute, Link, notFound, useRouter, type ErrorComponentProps } from "@tanstack/react-router";
 import { useSuspenseQuery, queryOptions } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { AppShell } from "@/components/AppShell";
@@ -42,6 +42,7 @@ function airportQuery(code: AirportCode) {
 export const Route = createFileRoute("/airport/$code")({
   beforeLoad: ({ params }) => {
     if (!isAirportCode(params.code)) throw notFound();
+    return {};
   },
   validateSearch: (raw: Record<string, unknown>) => parseAirportSearch(raw),
   loader: ({ context, params }) =>
@@ -52,13 +53,13 @@ export const Route = createFileRoute("/airport/$code")({
   notFoundComponent: AirportNotFoundState,
 });
 
-function AirportErrorState({ error, reset }: { error: Error; reset: () => void }) {
+function AirportErrorState({ error, reset }: ErrorComponentProps) {
   const router = useRouter();
   return (
     <AppShell>
       <div className="px-6 pt-10">
         <p className="font-display text-[22px] text-ink">Couldn't load airport data.</p>
-        <p className="mt-2 text-[14px] text-ink-soft">{error.message}</p>
+        <p className="mt-2 text-[14px] text-ink-soft">{error instanceof Error ? error.message : String(error)}</p>
         <button
           type="button"
           onClick={() => {
