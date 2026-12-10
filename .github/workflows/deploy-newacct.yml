@@ -58,3 +58,21 @@ jobs:
       - name: Deploy
         working-directory: deploy
         run: npx -y wrangler@4.105.0 deploy -c wrangler.newacct.jsonc
+      # One-time: the demo JCC account (src/lib/jcc-demo.server.ts) is off
+      # until the Worker has the secret JCC_DEMO_PASSWORD. When it is missing,
+      # generate one, set it, and print it only sealed to the maintainer's
+      # public key (deploy/jcc-demo-seal.pub.pem), so the log never shows it.
+      - name: Ensure JCC demo secret
+        continue-on-error: true
+        working-directory: deploy
+        run: |
+          W="npx -y wrangler@4.105.0"
+          if $W secret list -c wrangler.newacct.jsonc | grep -q '"JCC_DEMO_PASSWORD"'; then
+            echo "JCC_DEMO_PASSWORD already set"; exit 0
+          fi
+          PW=$(openssl rand -base64 30 | tr -d '/+=\n')
+          echo "::add-mask::$PW"
+          printf '%s' "$PW" | $W secret put JCC_DEMO_PASSWORD -c wrangler.newacct.jsonc
+          SEALED=$(printf '%s' "$PW" | openssl pkeyutl -encrypt -pubin -inkey jcc-demo-seal.pub.pem \
+            -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 | base64 -w0)
+          echo "JCC_DEMO_SEALED=$SEALED"
