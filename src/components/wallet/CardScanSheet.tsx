@@ -8,7 +8,13 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
-import { readPass, writePass, formatCardNumber, type MotionPass } from "@/lib/motion-pass";
+import {
+  readPass,
+  writePass,
+  formatCardNumber,
+  normalizeValidUntil,
+  type MotionPass,
+} from "@/lib/motion-pass";
 import { Icon } from "@/components/roam/Icon";
 import { useRoamI18n, type RoamKey } from "@/lib/roam-i18n";
 import { useCardScanner, type Phase } from "./scan/useCardScanner";
@@ -84,7 +90,9 @@ export function CardScanSheet({ onClose }: { onClose: () => void }) {
       number: formatCardNumber(edit.number.replace(/\D/g, "")),
       holder: edit.holder ? (validName(edit.holder) ?? cur.holder) : cur.holder,
       tier: edit.category ? (validCategory(edit.category) ?? edit.category.trim()) : cur.tier,
-      validUntil: edit.validUntil ? (validDate(edit.validUntil) ?? cur.validUntil) : cur.validUntil,
+      validUntil:
+        (edit.validUntil ? validDate(edit.validUntil) : null) ??
+        (normalizeValidUntil(cur.validUntil) || undefined),
     };
     writePass(next);
     toast.success(r("scan.saved"));

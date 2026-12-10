@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { clearJccLink, formatCardNumber, maskedNumber, type MotionPass } from "./motion-pass";
+import {
+  clearJccLink,
+  formatCardNumber,
+  maskedNumber,
+  normalizeValidUntil,
+  type MotionPass,
+} from "./motion-pass";
 
 function pass(overrides: Partial<MotionPass> = {}): MotionPass {
   return {
@@ -109,5 +115,23 @@ describe("clearJccLink", () => {
     clearJccLink(original);
     expect(original.jcc).toBeDefined();
     expect(original.transactions).toHaveLength(1);
+  });
+});
+
+describe("normalizeValidUntil", () => {
+  it("reshapes the formats riders and the scanner produce", () => {
+    expect(normalizeValidUntil("24092036")).toBe("24/09/2036");
+    expect(normalizeValidUntil("31012030")).toBe("31/01/2030");
+    expect(normalizeValidUntil("30/09/27")).toBe("30/09/2027");
+    expect(normalizeValidUntil("30-09-2027")).toBe("30/09/2027");
+    expect(normalizeValidUntil("3/9/2027")).toBe("03/09/2027");
+    expect(normalizeValidUntil(" 07/05/2036 ")).toBe("07/05/2036");
+  });
+  it("empties misreads and impossible dates", () => {
+    expect(normalizeValidUntil("15/09/2004")).toBe("");
+    expect(normalizeValidUntil("31/02/2030")).toBe("");
+    expect(normalizeValidUntil("garbage")).toBe("");
+    expect(normalizeValidUntil("")).toBe("");
+    expect(normalizeValidUntil(undefined)).toBe("");
   });
 });

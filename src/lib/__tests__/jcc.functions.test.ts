@@ -160,7 +160,8 @@ describe("jccSync", () => {
     expect(out).toEqual({
       ok: false,
       code: "card",
-      error: "JCC doesn't recognize this card number. Double-check the 10 to 16 digits on the back.",
+      error:
+        "JCC doesn't recognize this card number. Double-check the 10 to 16 digits on the back.",
     });
   });
 
@@ -214,11 +215,43 @@ describe("jccSync", () => {
     }
   });
 
-  it("returns a zero balance when there are no transactions", async () => {
+  it("returns a null balance when there are no transactions, so the stored one stays", async () => {
     fetchMock.mockResolvedValue(jsonResponse([]));
     const out = await callServerFn(jccSync, { accessToken: "a".repeat(20), cardUid: "1234567890" });
     expect(out).toEqual(
-      expect.objectContaining({ ok: true, balanceEur: 0, passName: "", transactions: [] }),
+      expect.objectContaining({ ok: true, balanceEur: null, passName: "", transactions: [] }),
     );
+  });
+
+  it("takes the balance from the newest transaction that carries one", async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse([
+        {
+          date: "2026-12-09T08:00:00+02:00",
+          price: 0,
+          stopName: "Solomou",
+          type: "EntryValidation",
+          typeName: "Entry",
+          fields: [{ name: "Name", type: "string", value: "Weekly" }],
+        },
+        {
+          date: "2026-12-07T08:00:00+02:00",
+          price: 0,
+          stopName: "Solomou",
+          type: "ValidationWithActivation",
+          typeName: "Entry with activation",
+          fields: [
+            { name: "Balance", type: "string", value: "4,50" },
+            { name: "Name", type: "string", value: "Weekly" },
+          ],
+        },
+      ]),
+    );
+    const out = await callServerFn(jccSync, { accessToken: "a".repeat(20), cardUid: "1234567890" });
+    expect(out.ok).toBe(true);
+    if (out.ok) {
+      expect(out.balanceEur).toBe(4.5);
+      expect(out.passName).toBe("Weekly");
+    }
   });
 });

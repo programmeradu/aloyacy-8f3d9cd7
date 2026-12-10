@@ -16,7 +16,7 @@ describe("verifyMotionCard", () => {
   it("returns an error when the upstream responds non-ok", async () => {
     fetchMock.mockResolvedValue({ ok: false, status: 500 });
     const out = await callServerFn(verifyMotionCard, { cardNumber: "123456" });
-    expect(out).toEqual({ ok: false, error: "Lookup failed (500)." });
+    expect(out).toEqual({ ok: false, code: "http", error: "Lookup failed (500)." });
   });
 
   it("returns an error when the card isn't recognized", async () => {
@@ -25,7 +25,7 @@ describe("verifyMotionCard", () => {
       json: async () => ({ success: true, result: { result: "FAIL" } }),
     });
     const out = await callServerFn(verifyMotionCard, { cardNumber: "123456" });
-    expect(out).toEqual({ ok: false, error: "Card not recognized." });
+    expect(out).toEqual({ ok: false, code: "card", error: "Card not recognized." });
   });
 
   it("returns an error when success is false", async () => {
@@ -74,7 +74,7 @@ describe("getMotionCardOptions", () => {
   it("returns an error when the upstream responds non-ok", async () => {
     fetchMock.mockResolvedValue({ ok: false, status: 404 });
     const out = await callServerFn(getMotionCardOptions, { cardNumber: "123456" });
-    expect(out).toEqual({ ok: false, error: "Lookup failed (404)." });
+    expect(out).toEqual({ ok: false, code: "http", error: "Lookup failed (404)." });
   });
 
   it("returns an error when the card has no top-up options", async () => {
@@ -83,7 +83,7 @@ describe("getMotionCardOptions", () => {
       json: async () => ({ success: true, result: { result: "FAIL" } }),
     });
     const out = await callServerFn(getMotionCardOptions, { cardNumber: "123456" });
-    expect(out).toEqual({ ok: false, error: "No top-up options for this card." });
+    expect(out).toEqual({ ok: false, code: "card", error: "No top-up options for this card." });
   });
 
   it("flattens and returns passes, skipping entries without a topUpList", async () => {
@@ -147,5 +147,33 @@ describe("getMotionCardOptions", () => {
     const out = await callServerFn(getMotionCardOptions, { cardNumber: "123456" });
     expect(out.ok).toBe(true);
     if (out.ok) expect(out.passes).toEqual([]);
+  });
+});
+
+const CAPTCHA_BODY = {
+  result: null,
+  success: false,
+  error: { code: 0, message: "CAPTCHA verification is required. Please retry your request." },
+};
+
+describe("captcha wall", () => {
+  beforeEach(() => fetchMock.mockReset());
+
+  it("reports code captcha from VerifyCard on HTTP 200", async () => {
+    fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => CAPTCHA_BODY });
+    const out = await callServerFn(verifyMotionCard, { cardNumber: "123456" });
+    expect(out.ok).toBe(false);
+    if (!out.ok) expect(out.code).toBe("captcha");
+  });
+
+  it("reports code captcha from GetCardTopup on HTTP 500", async () => {
+    fetchMock.mockResolvedValue({
+      ok: false,
+      status: 500,
+      text: async () => JSON.stringify(CAPTCHA_BODY),
+    });
+    const out = await callServerFn(getMotionCardOptions, { cardNumber: "123456" });
+    expect(out.ok).toBe(false);
+    if (!out.ok) expect(out.code).toBe("captcha");
   });
 });

@@ -1,5 +1,5 @@
 import { useQrSvg } from "@/lib/useQr";
-import type { MotionPass } from "@/lib/motion-pass";
+import { normalizeValidUntil, type MotionPass } from "@/lib/motion-pass";
 import motionCardBase from "@/assets/motion-card-base.png";
 import { useI18n } from "@/lib/i18n";
 import { IconScanCard } from "@/components/Icons";
@@ -28,7 +28,9 @@ export function MotionCard({
     (pass.holder?.trim() || pass.jcc?.displayName?.trim() || "").toUpperCase() ||
     t("wallet.addYourName");
   const tierLabel = (pass.tier?.trim() || t("wallet.tierDefault")).toUpperCase();
-  const validUntil = pass.validUntil?.trim() || " · / · / ·  · ";
+  // Stored dates arrive as "24092036", "30/09/27" or a misread year; show
+  // DD/MM/YYYY or the blank placeholder so the rider re-enters it.
+  const validUntil = normalizeValidUntil(pass.validUntil) || " · / · / ·  · ";
 
   return (
     <div className="relative group">

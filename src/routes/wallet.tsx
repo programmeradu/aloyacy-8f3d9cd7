@@ -1,6 +1,6 @@
 import { ogImage } from "@/lib/og-url";
 import { createFileRoute } from "@tanstack/react-router";
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { RoamPage } from "@/components/roam/RoamPage";
@@ -10,12 +10,12 @@ import { useRoamI18n } from "@/lib/roam-i18n";
 import { readPass, writePass, clearJccLink, type MotionPass } from "@/lib/motion-pass";
 import { jccLogin, jccRefresh, jccSync } from "@/lib/jcc.functions";
 import { verifyMotionCard, getMotionCardOptions } from "@/lib/publictransport.functions";
+import { computePassStatus, type PassStatus } from "@/lib/pass-status";
 import { MotionCard } from "@/components/wallet/MotionCard";
 import { JccLogo } from "@/components/wallet/JccLogo";
 import { TopupHistory, TransactionList } from "@/components/wallet/History";
 import { RenewPasses } from "@/components/wallet/Passes";
 import type { SheetMode } from "@/components/wallet/PassSheet";
-import { timeAgo } from "@/components/wallet/utils";
 
 // Lazy: the editor sheet only mounts when the user taps to edit.
 const PassSheet = lazy(() =>
@@ -62,6 +62,10 @@ function WalletRoute() {
   const [editing, setEditing] = useState<"none" | SheetMode>("none");
   const [scanning, setScanning] = useState(false);
   const [syncing, setSyncing] = useState(false);
+  const [checkingPublic, setCheckingPublic] = useState(false);
+  // Result of the last public (publictransport.com.cy) check this session.
+  // "captcha" since late Nov 2026: the portal wants a captcha we never solve.
+  const [publicState, setPublicState] = useState<"ok" | "captcha" | "error" | null>(null);
 
   const loginFn = useServerFn(jccLogin);
   const refreshFn = useServerFn(jccRefresh);
@@ -141,14 +145,29 @@ function WalletRoute() {
         return;
       }
 
+      // Re-read: the public check may have written passes while we waited.
+      // Never overwrite good data with an empty window: with no transaction
+      // carrying a Balance, JCC returns null and the stored balance stays.
+      const latest = readPass();
+      const base = latest.jcc ? latest : current;
+      const status = computePassStatus(res.transactions, Date.now(), base);
+      const period = status && !status.estimated ? status : null;
       update({
-        ...current,
-        jcc: { ...current.jcc, ...tokens },
-        balanceEur: res.balanceEur,
-        balanceUpdatedAt: res.syncedAt,
+        ...base,
+        jcc: { ...(base.jcc ?? current.jcc), ...tokens },
+        ...(res.balanceEur != null
+          ? { balanceEur: res.balanceEur, balanceUpdatedAt: res.syncedAt }
+          : {}),
         lastSyncAt: res.syncedAt,
-        passName: res.passName,
+        passName: res.passName || base.passName,
         transactions: res.transactions,
+        ...(period
+          ? {
+              passPeriodName: period.name,
+              passStartedAt: period.startedAt,
+              passEndsAt: period.endsAt,
+            }
+          : {}),
       });
       if (!opts?.silent) toast.success(t("wallet.toast.synced", { n: res.transactions.length }));
     } finally {
@@ -156,36 +175,60 @@ function WalletRoute() {
     }
   }
 
-  // Public sync — uses the unauthenticated publictransport.com.cy endpoints.
-  // Runs whenever there's a card number, even without a JCC link. Refreshes
-  // the live balance and the list of eligible passes for renewal.
-  async function runPublicSync() {
+  // Public sync: the unauthenticated publictransport.com.cy endpoints. Runs
+  // whenever there's a card number, even without a JCC link. Refreshes the
+  // balance (only when JCC isn't linked, JCC is the better source) and the
+  // list of eligible passes. A failure never touches stored values.
+  async function runPublicSync(o?: { manual?: boolean }) {
     const current = readPass();
     const cardUid = current.number.replace(/\D/g, "");
     if (cardUid.length < 6) return;
-    const [verify, opts] = await Promise.all([
-      verifyFn({ data: { cardNumber: cardUid } }),
-      optionsFn({ data: { cardNumber: cardUid } }),
-    ]);
-    const next: MotionPass = { ...readPass() };
-    let changed = false;
-    if (verify.ok) {
-      next.balanceEur = verify.balanceEur;
-      next.balanceUpdatedAt = verify.syncedAt;
-      next.cardType = verify.cardType;
-      changed = true;
-    }
-    if (opts.ok) {
-      next.passes = opts.passes;
-      next.passesUpdatedAt = opts.syncedAt;
-      // GetCardTopup also returns balance — trust the larger of the two.
-      if (!verify.ok) {
-        next.balanceEur = opts.balanceEur;
-        next.balanceUpdatedAt = opts.syncedAt;
+    setCheckingPublic(true);
+    try {
+      const [verify, opts] = await Promise.all([
+        verifyFn({ data: { cardNumber: cardUid } }).catch(() => null),
+        optionsFn({ data: { cardNumber: cardUid } }).catch(() => null),
+      ]);
+      const next: MotionPass = { ...readPass() };
+      const useBalance = !next.jcc;
+      let changed = false;
+      if (verify?.ok) {
+        if (useBalance) {
+          next.balanceEur = verify.balanceEur;
+          next.balanceUpdatedAt = verify.syncedAt;
+        }
+        next.cardType = verify.cardType;
+        changed = true;
       }
-      changed = true;
+      if (opts?.ok) {
+        next.passes = opts.passes;
+        next.passesUpdatedAt = opts.syncedAt;
+        // GetCardTopup also returns the balance; use it when VerifyCard failed.
+        if (!verify?.ok && useBalance) {
+          next.balanceEur = opts.balanceEur;
+          next.balanceUpdatedAt = opts.syncedAt;
+        }
+        changed = true;
+      }
+      if (changed) {
+        update(next);
+        setPublicState("ok");
+        return;
+      }
+      const captcha =
+        (verify && !verify.ok && verify.code === "captcha") ||
+        (opts && !opts.ok && opts.code === "captcha");
+      setPublicState(captcha ? "captcha" : "error");
+      if (o?.manual && !captcha) toast.error(r("pass.checkFailed"));
+    } finally {
+      setCheckingPublic(false);
     }
-    if (changed) update(next);
+  }
+
+  // Balance tap and the Check button: JCC when linked, else the public check.
+  function checkBalance() {
+    if (readPass().jcc) void runSync();
+    else void runPublicSync({ manual: true });
   }
 
   // Auto-sync once on mount.
@@ -196,11 +239,12 @@ function WalletRoute() {
     if (autoSyncedRef.current) return;
     if (!hasCard) return;
     autoSyncedRef.current = true;
-    if (Date.now() - pass.balanceUpdatedAt > 5 * 60_000) {
+    if (linked) {
+      if (Date.now() - pass.lastSyncAt > 10 * 60_000) void runSync({ silent: true });
+      // Passes for the renew list only; JCC owns the balance.
+      if (Date.now() - (pass.passesUpdatedAt ?? 0) > 60 * 60_000) void runPublicSync();
+    } else if (Date.now() - pass.balanceUpdatedAt > 5 * 60_000 || !pass.passes?.length) {
       void runPublicSync();
-    }
-    if (linked && Date.now() - pass.lastSyncAt > 10 * 60_000) {
-      void runSync({ silent: true });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [linked, hasCard]);
@@ -229,9 +273,29 @@ function WalletRoute() {
     toast(t("wallet.unlinkedToast"));
   }
 
+  const ago = (ts: number) => {
+    const sec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+    if (sec < 60) return r("pass.justNow");
+    const m = Math.floor(sec / 60);
+    if (m < 60) return r("pass.minAgo", { n: m });
+    const h = Math.floor(m / 60);
+    if (h < 24) return r("pass.hAgo", { n: h });
+    return r("pass.dAgo", { n: Math.floor(h / 24) });
+  };
   const checkedLine = pass.balanceUpdatedAt
-    ? r("pass.checked", { when: timeAgo(pass.balanceUpdatedAt) })
+    ? r("pass.checked", { when: ago(pass.balanceUpdatedAt) })
     : r("pass.tapCheck");
+  const checking = syncing || checkingPublic;
+  const showLinkPrompt = !linked && publicState === "captcha";
+
+  const passStatus = useMemo(
+    () => computePassStatus(pass.transactions ?? [], Date.now(), pass),
+    [pass],
+  );
+  // An expired pass stays on screen for a month, then drops off.
+  const showPassStatus =
+    !!passStatus &&
+    (passStatus.state !== "expired" || Date.now() - passStatus.endsAt < 30 * 86_400_000);
 
   return (
     <RoamPage
@@ -263,11 +327,7 @@ function WalletRoute() {
         {hasCard ? (
           <>
             <section className="r-card r-card--pad r-rise flex items-start justify-between gap-3">
-              <button
-                type="button"
-                className="text-left min-w-0"
-                onClick={() => void runPublicSync()}
-              >
+              <button type="button" className="text-left min-w-0" onClick={checkBalance}>
                 <span className="r-lbl block">{r("pass.balance")}</span>
                 <span className="r-num-xl block mt-2">€{pass.balanceEur.toFixed(2)}</span>
                 <span className="r-lbl block mt-2">{checkedLine}</span>
@@ -284,12 +344,16 @@ function WalletRoute() {
                 <button
                   type="button"
                   className="r-pill r-pill--lg"
-                  onClick={() => void runPublicSync()}
+                  onClick={checkBalance}
+                  disabled={checking}
+                  aria-busy={checking}
                 >
-                  {r("pass.check")}
+                  {checking ? r("pass.checking") : r("pass.check")}
                 </button>
               </div>
             </section>
+
+            {showPassStatus && passStatus ? <PassStatusCard status={passStatus} /> : null}
 
             <section className="r-card r-rise">
               {linked ? (
@@ -316,6 +380,21 @@ function WalletRoute() {
                     {r("pass.unlink")}
                   </button>
                 </div>
+              ) : showLinkPrompt ? (
+                <button
+                  type="button"
+                  className="r-row r-me-row w-full text-left"
+                  onClick={() => setEditing("link")}
+                >
+                  <JccLogo className="h-9 w-9 shrink-0 rounded-md bg-white" />
+                  <span className="flex-1 min-w-0">
+                    <span className="block text-[16px] font-medium leading-tight">
+                      {r("pass.linkLive")}
+                    </span>
+                    <span className="r-lbl block mt-1">{r("pass.publicBlocked")}</span>
+                  </span>
+                  <Icon name="caret-right" size={16} style={{ color: "var(--r-mute)" }} />
+                </button>
               ) : (
                 <button
                   type="button"
@@ -386,6 +465,63 @@ function WalletRoute() {
 }
 
 const TOPUP_URL = "https://www.publictransport.com.cy/topup/page/topup-travel-card";
+
+// "Thu 17 Dec" / "Πέμ 17 Δεκ" on the Cyprus clock, whatever the phone's zone.
+function cyShortDate(ms: number, locale: string): string {
+  return new Intl.DateTimeFormat(locale === "el" ? "el-GR" : "en-GB", {
+    timeZone: "Asia/Nicosia",
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+  })
+    .format(new Date(ms))
+    .replace(/,/g, "");
+}
+
+// The current period pass: name, end date and days left, from the JCC
+// activation. Ending (2 days or less) and expired get the warm warning card.
+function PassStatusCard({ status }: { status: PassStatus }) {
+  const { r, locale } = useRoamI18n();
+  const date = cyShortDate(status.endsAt, locale);
+  const expired = status.state === "expired";
+  const ends = expired
+    ? r("pass.ended", { date })
+    : r(status.estimated ? "pass.endsAbout" : "pass.ends", { date });
+  const left = expired
+    ? null
+    : status.daysLeft === 1
+      ? r("pass.dayLeft")
+      : r("pass.daysLeft", { n: status.daysLeft });
+  const warn = status.state !== "active";
+  return (
+    <section
+      className={`r-card r-card--pad r-rise flex items-center justify-between gap-3${warn ? " r-warn" : ""}`}
+      data-state={status.state}
+    >
+      <p className="min-w-0 flex items-center gap-2">
+        {!expired ? <span className="r-dot" aria-hidden /> : null}
+        <span className="min-w-0">
+          <span className="r-t3">{status.name}</span>
+          <span className="r-lbl">
+            {" · "}
+            {ends}
+            {left ? ` · ${left}` : ""}
+          </span>
+        </span>
+      </p>
+      {expired ? (
+        <a
+          className="r-pill r-pill--k r-pill--sm shrink-0"
+          href={TOPUP_URL}
+          target="_blank"
+          rel="noreferrer"
+        >
+          <Icon name="arrow-up-right" /> {r("pass.renewNow")}
+        </a>
+      ) : null}
+    </section>
+  );
+}
 
 // Cyprus Public Transport fares (Motion card vs cash) and the Kapnos airport coach.
 function FareTable() {

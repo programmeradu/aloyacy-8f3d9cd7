@@ -151,6 +151,10 @@
       "types": "./src/motion-pass.ts",
       "default": "./src/motion-pass.ts"
     },
+    "./pass-status": {
+      "types": "./src/pass-status.ts",
+      "default": "./src/pass-status.ts"
+    },
     "./multileg-eta": {
       "types": "./src/multileg-eta.ts",
       "default": "./src/multileg-eta.ts"

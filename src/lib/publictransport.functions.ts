@@ -16,6 +16,49 @@ const HEADERS = {
   referer: "https://www.publictransport.com.cy/topup/page/topup-travel-card",
 } as const;
 
+// Since late Nov 2026 the portal answers both endpoints with
+// {success:false, error:{message:"CAPTCHA verification is required..."}}
+// (seen with HTTP 200 and 500). We never try to get past it: we report
+// `code: "captcha"` so the Pass page keeps the last good values and points
+// the rider to JCC Smart instead.
+const CAPTCHA_RE = /captcha/i;
+
+type PublicBody<R> = {
+  result?: R | null;
+  success?: boolean;
+  error?: { message?: string | null } | null;
+};
+
+type PublicFail = { ok: false; code: "captcha" | "http" | "card"; error: string };
+
+async function readPublic<R>(
+  res: Response,
+): Promise<{ ok: true; body: PublicBody<R> } | PublicFail> {
+  let text = "";
+  let body: PublicBody<R> | null = null;
+  try {
+    if (typeof res.text === "function") {
+      text = await res.text();
+      body = JSON.parse(text) as PublicBody<R>;
+    } else if (typeof res.json === "function") {
+      body = (await res.json()) as PublicBody<R>;
+    }
+  } catch {
+    body = null;
+  }
+  const msg = body?.error?.message ?? "";
+  if (CAPTCHA_RE.test(msg) || (!body && CAPTCHA_RE.test(text))) {
+    return {
+      ok: false,
+      code: "captcha",
+      error: "The public balance check now asks for a captcha.",
+    };
+  }
+  if (!res.ok) return { ok: false, code: "http", error: `Lookup failed (${res.status}).` };
+  if (!body) return { ok: false, code: "http", error: "Unexpected reply from the top-up portal." };
+  return { ok: true, body };
+}
+
 const cardNumberInput = z.object({
   cardNumber: z.string().regex(/^\d{6,20}$/, "Card UID must be 6-20 digits"),
 });
@@ -31,17 +74,20 @@ export const verifyMotionCard = createServerFn({ method: "POST" })
     const res = await fetch(url, {
       method: "POST",
       headers: { ...HEADERS, "content-length": "0" },
-    });
-    if (!res.ok) {
-      return { ok: false as const, error: `Lookup failed (${res.status}).` };
+    }).catch(() => null);
+    if (!res) {
+      return { ok: false as const, code: "http" as const, error: "Top-up portal unreachable." };
     }
-    const body = (await res.json()) as {
-      result?: { balance?: number; cardType?: string | null; result?: string };
-      success?: boolean;
-    };
+    const read = await readPublic<{
+      balance?: number;
+      cardType?: string | null;
+      result?: string;
+    }>(res);
+    if (!read.ok) return read;
+    const body = read.body;
     const r = body.result;
     if (!body.success || !r || r.result !== "OK") {
-      return { ok: false as const, error: "Card not recognized." };
+      return { ok: false as const, code: "card" as const, error: "Card not recognized." };
     }
     return {
       ok: true as const,
@@ -78,21 +124,24 @@ export const getMotionCardOptions = createServerFn({ method: "POST" })
   .inputValidator(cardNumberInput.parse)
   .handler(async ({ data }) => {
     const url = `${BASE}/GetCardTopup?cardNumber=${encodeURIComponent(data.cardNumber)}`;
-    const res = await fetch(url, { headers: HEADERS });
-    if (!res.ok) {
-      return { ok: false as const, error: `Lookup failed (${res.status}).` };
+    const res = await fetch(url, { headers: HEADERS }).catch(() => null);
+    if (!res) {
+      return { ok: false as const, code: "http" as const, error: "Top-up portal unreachable." };
     }
-    const body = (await res.json()) as {
-      result?: {
-        balance?: number;
-        cptPassList?: unknown[][];
-        result?: string;
-      };
-      success?: boolean;
-    };
+    const read = await readPublic<{
+      balance?: number;
+      cptPassList?: unknown[][];
+      result?: string;
+    }>(res);
+    if (!read.ok) return read;
+    const body = read.body;
     const r = body.result;
     if (!body.success || !r || r.result !== "OK") {
-      return { ok: false as const, error: "No top-up options for this card." };
+      return {
+        ok: false as const,
+        code: "card" as const,
+        error: "No top-up options for this card.",
+      };
     }
 
     const passes: MotionPassOption[] = (r.cptPassList ?? []).flatMap((entry) => {

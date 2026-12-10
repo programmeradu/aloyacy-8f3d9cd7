@@ -51,6 +51,12 @@ export type MotionPass = {
   transactions: MotionTxSnapshot[];
   lastSyncAt: number;
   passName?: string;
+  // The latest period pass (weekly, monthly...) seen activating in the JCC
+  // history. Kept here so the end date survives after the activation drops
+  // out of JCC's 30-day window. Unix ms.
+  passPeriodName?: string;
+  passStartedAt?: number;
+  passEndsAt?: number;
   // Eligible passes for this card (from the public top-up portal).
   // Optional — only set after a public sync has run.
   passes?: MotionPassOption[];
@@ -95,7 +101,54 @@ export function clearJccLink(pass: MotionPass): MotionPass {
   const next: MotionPass = { ...pass, transactions: [], lastSyncAt: 0 };
   delete next.jcc;
   delete next.passName;
+  delete next.passPeriodName;
+  delete next.passStartedAt;
+  delete next.passEndsAt;
   return next;
+}
+
+/**
+ * Reshape a card date into DD/MM/YYYY without judging it. Accepts
+ * "24092036", "30/09/27", "30-09-2027", "30.09.2027", "3/9/2027".
+ * Returns null when the input has no recognisable day, month and year.
+ */
+export function reshapeCardDate(raw: string | null | undefined): string | null {
+  const s = (raw ?? "").trim();
+  if (!s) return null;
+  const digits = s.replace(/\D/g, "");
+  let d: string, m: string, y: string;
+  const parts = s.match(/^\s*(\d{1,2})\s*[/.\-\s]\s*(\d{1,2})\s*[/.\-\s]\s*(\d{2}|\d{4})\s*$/);
+  if (parts) {
+    [, d, m, y] = parts;
+  } else if (/^\d+$/.test(s.replace(/\s/g, "")) && (digits.length === 8 || digits.length === 6)) {
+    d = digits.slice(0, 2);
+    m = digits.slice(2, 4);
+    y = digits.slice(4);
+  } else {
+    return null;
+  }
+  if (y.length === 2) y = `20${y}`;
+  return `${d.padStart(2, "0")}/${m.padStart(2, "0")}/${y}`;
+}
+
+/** Card validity dates before this year are OCR or typing misreads. */
+export const VALID_UNTIL_MIN_YEAR = 2015;
+
+/**
+ * The printed "valid until" date as DD/MM/YYYY, or "" when it is not a real
+ * calendar date or is before 2015 (a misread the rider should re-enter).
+ */
+export function normalizeValidUntil(raw: string | null | undefined): string {
+  const shaped = reshapeCardDate(raw);
+  if (!shaped) return "";
+  const [dd, mm, yyyy] = shaped.split("/");
+  const d = Number(dd);
+  const m = Number(mm);
+  const y = Number(yyyy);
+  if (y < VALID_UNTIL_MIN_YEAR || y > 2100) return "";
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d) return "";
+  return shaped;
 }
 
 export function formatCardNumber(num: string): string {

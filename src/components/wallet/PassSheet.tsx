@@ -1,6 +1,11 @@
 import { useState } from "react";
 import { toast } from "sonner";
-import { formatCardNumber, maskedNumber, type MotionPass } from "@/lib/motion-pass";
+import {
+  formatCardNumber,
+  maskedNumber,
+  normalizeValidUntil,
+  type MotionPass,
+} from "@/lib/motion-pass";
 import { useNfcScan } from "@/lib/useNfc";
 import { JccLogo } from "./JccLogo";
 import { timeAgo } from "./utils";
@@ -25,7 +30,7 @@ export function PassSheet({
   const [number, setNumber] = useState(pass.number);
   const [holder, setHolder] = useState(pass.holder ?? "");
   const [tier, setTier] = useState(pass.tier ?? "");
-  const [validUntil, setValidUntil] = useState(pass.validUntil ?? "");
+  const [validUntil, setValidUntil] = useState(normalizeValidUntil(pass.validUntil));
   const [balance, setBalance] = useState(pass.balanceEur > 0 ? pass.balanceEur.toFixed(2) : "");
   const [topup, setTopup] = useState("");
   const [email, setEmail] = useState(pass.jcc?.email ?? "");
@@ -51,7 +56,7 @@ export function PassSheet({
         number: clean,
         holder: holder.trim(),
         tier: tier.trim() || undefined,
-        validUntil: validUntil.trim() || undefined,
+        validUntil: normalizeValidUntil(validUntil) || undefined,
       });
     } else if (mode === "balance") {
       const v = parseFloat(balance);

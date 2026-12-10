@@ -1,6 +1,8 @@
 // Field validation and multi-frame voting for the card scanner. A value is
 // only shown once it passes strict validation AND repeats across frames.
 
+import { reshapeCardDate } from "@aloya/core/motion-pass";
+
 export type FieldKey = "number" | "holder" | "category" | "validUntil";
 export type FieldSource = "qr" | "barcode" | "ocr";
 
@@ -81,7 +83,11 @@ function repairPair(p: string, max: number): string {
 
 /** DD/MM/YYYY, a real calendar date from today up to 15 years ahead. */
 export function validDate(raw: string, now = new Date()): string | null {
-  const m = raw.replace(/[^\d/]/g, "").match(/(\d{2})\/(\d{2})\/(\d{4})/);
+  // OCR and typing give "24092036", "30/09/27" or "30-09-2027" as often as
+  // DD/MM/YYYY, so reshape those before the strict read.
+  const m =
+    raw.replace(/[^\d/]/g, "").match(/(\d{2})\/(\d{2})\/(\d{4})/) ??
+    (reshapeCardDate(raw) ?? "").match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
   if (!m) return null;
   const dd = repairPair(m[1], 31);
   const mm = repairPair(m[2], 12);

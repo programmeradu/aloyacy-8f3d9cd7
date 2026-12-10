@@ -228,26 +228,46 @@ export const jccSync = createServerFn({ method: "POST" })
       fields: TxField[];
     }>;
 
-    const txs: MotionTx[] = raw.map((r) => ({
-      id: `${r.date}|${r.type}|${r.stopName}`,
-      at: r.date,
-      type: r.type,
-      typeName: r.typeName,
-      priceEur: Number(r.price ?? 0),
-      balanceEur: Number(pickField(r.fields, "Balance") ?? 0),
-      stopName: r.stopName,
-      route: String(pickField(r.fields, "Route") ?? ""),
-      passName: String(pickField(r.fields, "Name") ?? ""),
-    }));
+    const withBalance = new Set<string>();
+    const txs: MotionTx[] = (Array.isArray(raw) ? raw : []).map((r) => {
+      const fields = Array.isArray(r.fields) ? r.fields : [];
+      const id = `${r.date}|${r.type}|${r.stopName}`;
+      const balRaw = pickField(fields, "Balance");
+      const bal =
+        balRaw === null || balRaw === ""
+          ? NaN
+          : typeof balRaw === "number"
+            ? balRaw
+            : Number(
+                String(balRaw)
+                  .replace(",", ".")
+                  .replace(/[^\d.-]/g, ""),
+              );
+      if (Number.isFinite(bal)) withBalance.add(id);
+      return {
+        id,
+        at: r.date,
+        type: r.type,
+        typeName: r.typeName,
+        priceEur: Number(r.price ?? 0),
+        balanceEur: Number.isFinite(bal) ? bal : 0,
+        stopName: r.stopName,
+        route: String(pickField(fields, "Route") ?? ""),
+        passName: String(pickField(fields, "Name") ?? ""),
+      };
+    });
 
-    // Sort newest-first; latest transaction's Balance is the live balance.
+    // Sort newest-first. The live balance is the Balance on the newest
+    // transaction that carries one; with no transactions in the window we
+    // return null so the client keeps the balance it already has.
     txs.sort((a, b) => +new Date(b.at) - +new Date(a.at));
-    const latest = txs[0];
+    const latestWithBalance = txs.find((t) => withBalance.has(t.id));
+    const latestNamed = txs.find((t) => t.passName.trim());
 
     return {
       ok: true as const,
-      balanceEur: latest ? latest.balanceEur : 0,
-      passName: latest?.passName ?? "",
+      balanceEur: latestWithBalance ? latestWithBalance.balanceEur : null,
+      passName: latestNamed?.passName.trim() ?? "",
       transactions: txs,
       syncedAt: Date.now(),
     };
