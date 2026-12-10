@@ -18,6 +18,7 @@ import { TurnStep } from "@/components/WalkGuidance";
 import { LongFinalWalkHint } from "@/components/LongFinalWalkHint";
 import { StaleFeedBanner } from "@/components/StaleFeedBanner";
 import { useActiveTrip, clearActiveTrip, isMultiLeg } from "@/lib/trip-store";
+import { recordCompletedTrip } from "@/lib/record-trip";
 import { MultiLegCompanion } from "@/components/MultiLegCompanion";
 import { useSingleLegView } from "@/lib/useSingleLegView";
 import { JourneyHUD } from "@/components/JourneyHUD";
@@ -219,6 +220,10 @@ function SingleLegCompanion({
             <button
               type="button"
               onClick={() => {
+                // Count it as a ride when they boarded or the bus is due at their stop.
+                if (active.live?.onBoardConfirmedAt || Date.now() / 1000 >= bus.alight.arrivalUnix) {
+                  recordCompletedTrip(active, bus.routeShort);
+                }
                 clearActiveTrip();
                 navigate({ to: "/trips" });
               }}

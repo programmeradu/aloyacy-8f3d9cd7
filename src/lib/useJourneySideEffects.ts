@@ -27,6 +27,7 @@ import {
 } from "@aloya/core/dest-bail";
 import { patchActiveTripLive, type ActiveTrip } from "./trip-store";
 import { getDeviceId } from "./pwa";
+import { recordCompletedTrip } from "./record-trip";
 import { sendTripAlert } from "./push.functions";
 import type { LatLng } from "@aloya/core/shapes";
 import type { LiveJourney } from "./useJourney";
@@ -185,27 +186,7 @@ export function useJourneySideEffects(input: JourneySideEffectInput) {
     }).catch(() => {});
 
     // Persist the completed trip so it can power personalized suggestions.
-    if (alert.recordsHistory) {
-      void (async () => {
-        const [{ recordTripHistory }, { getDeviceToken, getAccessToken }] = await Promise.all([
-          import("./suggestions.functions"),
-          import("./pwa"),
-        ]);
-        const [token, accessToken] = await Promise.all([getDeviceToken(), getAccessToken()]);
-        if (!token) return;
-        await recordTripHistory({
-          data: {
-            deviceId,
-            deviceToken: token,
-            accessToken,
-            from: { lat: active.from.lat, lng: active.from.lng, label: active.from.label },
-            to: { lat: active.to.lat, lng: active.to.lng, label: active.to.label },
-            routeShort: bus.routeShort,
-            source: "completed",
-          },
-        }).catch(() => {});
-      })();
-    }
+    if (alert.recordsHistory) recordCompletedTrip(active, bus.routeShort);
   }, [
     result.phase,
     result.alight.hasSequence,

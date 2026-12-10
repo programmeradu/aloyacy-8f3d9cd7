@@ -10,7 +10,9 @@ import { Icon } from "@/components/roam/Icon";
 import { useRoamI18n } from "@/lib/roam-i18n";
 import { useI18n } from "@/lib/i18n";
 import { distanceKm, getRoute, getStop } from "@/lib/gtfs";
-import { clearActiveTrip, type ActiveTrip } from "@/lib/trip-store";
+import { useEffect } from "react";
+import { clearActiveTrip, rideLegsOf, type ActiveTrip } from "@/lib/trip-store";
+import { recordCompletedTrip } from "@/lib/record-trip";
 import type { useSingleLegView } from "@/lib/useSingleLegView";
 import type { Itinerary } from "@/lib/itinerary-types";
 import { LegBar, LegChain, LegsTimeline } from "@/components/roam/journey/JourneyParts";
@@ -61,6 +63,9 @@ export function TripComplete({ active, bus }: { active: ActiveTrip; bus: BusView
   const { t, locale } = useI18n();
   const { r } = useRoamI18n();
   const navigate = useNavigate();
+  useEffect(() => {
+    recordCompletedTrip(active, bus.routeShort);
+  }, [active, bus.routeShort]);
   const route = getRoute(bus.routeId);
   const payKind = boardingPayKind({ agency: route?.agency, short: bus.routeShort });
   const night = isCyprusNight(bus.board.departureUnix * 1000);
@@ -187,6 +192,9 @@ export function MultiTripComplete({
   const { t, locale } = useI18n();
   const { r } = useRoamI18n();
   const navigate = useNavigate();
+  useEffect(() => {
+    recordCompletedTrip(active, rideLegsOf(itinerary)[0]?.routeShort);
+  }, [active, itinerary]);
   const parts = journeyParts(itinerary);
   const date = new Intl.DateTimeFormat(locale === "el" ? "el-GR" : "en-GB", {
     weekday: "long",
