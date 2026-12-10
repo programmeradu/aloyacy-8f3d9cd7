@@ -255,6 +255,10 @@ const en = {
   "pass.linkLive": "Link JCC Smart for your live balance and trips",
   "pass.publicBlocked": "The top-up site's balance check isn't answering right now.",
   "pass.checkFailed": "Couldn't check the balance right now",
+  "pass.unreachable":
+    "Couldn't reach the balance check right now. Link JCC Smart for your live balance.",
+  "pass.syncFailedNote": "Couldn't reach JCC Smart right now. Showing your last balance.",
+  "pass.linkJcc": "Link JCC Smart",
   "pass.justNow": "just now",
   "pass.minAgo": "{n} min ago",
   "pass.hAgo": "{n} h ago",
@@ -677,6 +681,11 @@ const el: Record<RoamKey, string> = {
   "pass.linkLive": "Σύνδεσε το JCC Smart για ζωντανό υπόλοιπο και διαδρομές",
   "pass.publicBlocked": "Ο έλεγχος υπολοίπου του ιστότοπου φόρτισης δεν απαντά αυτή τη στιγμή.",
   "pass.checkFailed": "Δεν ήταν δυνατός ο έλεγχος υπολοίπου τώρα",
+  "pass.unreachable":
+    "Δεν ήταν δυνατή η σύνδεση με τον έλεγχο υπολοίπου τώρα. Σύνδεσε το JCC Smart για ζωντανό υπόλοιπο.",
+  "pass.syncFailedNote":
+    "Δεν ήταν δυνατή η σύνδεση με το JCC Smart τώρα. Βλέπεις το τελευταίο υπόλοιπο.",
+  "pass.linkJcc": "Σύνδεση JCC Smart",
   "pass.justNow": "μόλις τώρα",
   "pass.minAgo": "πριν από {n} λ.",
   "pass.hAgo": "πριν από {n} ώρ.",

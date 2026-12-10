@@ -6,6 +6,7 @@
 
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { demoLogin, demoRefresh, demoSync } from "./jcc-demo.server";
 
 const API = "https://apihub.jcc.com.cy";
 const BROWSER_HEADERS = {
@@ -49,6 +50,12 @@ export const jccLogin = createServerFn({ method: "POST" })
     }).parse,
   )
   .handler(async ({ data }) => {
+    // Demo account (off unless JCC_DEMO_PASSWORD is set): never reaches JCC.
+    const demo = await demoLogin(data.email, data.password);
+    if (demo)
+      return demo.ok
+        ? { ok: true as const, tokens: demo.tokens, profile: demo.profile }
+        : { ok: false as const, error: demo.error };
     const res = await fetch(`${API}/smartauthms/api/v1/Account/Login`, {
       method: "POST",
       headers: { ...BROWSER_HEADERS, "content-type": "application/json" },
@@ -122,6 +129,11 @@ export const jccRefresh = createServerFn({ method: "POST" })
     }).parse,
   )
   .handler(async ({ data }) => {
+    const demo = await demoRefresh(data.accessToken, data.refreshToken);
+    if (demo)
+      return demo.ok
+        ? { ok: true as const, tokens: demo.tokens }
+        : { ok: false as const, error: demo.error };
     const res = await fetch(`${API}/smartauthms/api/v1/Token/Refresh`, {
       method: "POST",
       headers: { ...BROWSER_HEADERS, "content-type": "application/json" },
@@ -174,6 +186,8 @@ export const jccSync = createServerFn({ method: "POST" })
     }).parse,
   )
   .handler(async ({ data }) => {
+    const demo = await demoSync(data.accessToken);
+    if (demo) return demo.ok ? demo : { ok: false as const, code: "expired" as const };
     const url =
       `${API}/smartms/api/v1/BusFare/Transactions` +
       `?cardUID=${encodeURIComponent(data.cardUid)}&period=${data.period}`;

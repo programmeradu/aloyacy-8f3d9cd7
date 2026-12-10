@@ -12,6 +12,7 @@
 
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
+import { demoLogin, demoRefresh, demoSync } from "@/lib/jcc-demo.server";
 
 const JCC = "https://apihub.jcc.com.cy";
 const PTC = "https://www.publictransport.com.cy/api/services/app/WebService";
@@ -103,6 +104,8 @@ function flattenEntry(entry: unknown[]): Record<string, unknown> {
 }
 
 async function handleLogin(email: string, password: string) {
+  const demo = await demoLogin(email, password);
+  if (demo) return demo;
   const res = await fetch(`${JCC}/smartauthms/api/v1/Account/Login`, {
     method: "POST",
     headers: { ...JCC_HEADERS, "content-type": "application/json" },
@@ -157,6 +160,8 @@ async function handleLogin(email: string, password: string) {
 }
 
 async function handleRefresh(accessToken: string, refreshToken: string) {
+  const demo = await demoRefresh(accessToken, refreshToken);
+  if (demo) return demo;
   const res = await fetch(`${JCC}/smartauthms/api/v1/Token/Refresh`, {
     method: "POST",
     headers: { ...JCC_HEADERS, "content-type": "application/json" },
@@ -178,6 +183,8 @@ async function handleRefresh(accessToken: string, refreshToken: string) {
 }
 
 async function handleSync(accessToken: string, cardUid: string, period: string) {
+  const demo = await demoSync(accessToken);
+  if (demo) return demo;
   const url =
     `${JCC}/smartms/api/v1/BusFare/Transactions` +
     `?cardUID=${encodeURIComponent(cardUid)}&period=${period}`;

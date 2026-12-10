@@ -66,6 +66,9 @@ function WalletRoute() {
   // Result of the last public (publictransport.com.cy) check this session.
   // "captcha" since late Nov 2026: the portal wants a captcha we never solve.
   const [publicState, setPublicState] = useState<"ok" | "captcha" | "error" | null>(null);
+  // Inline note under the balance after a check the rider asked for failed.
+  // A check never fails silently: the stored balance stays and this says why.
+  const [checkNote, setCheckNote] = useState<"unreachable" | "syncFailed" | null>(null);
 
   const loginFn = useServerFn(jccLogin);
   const refreshFn = useServerFn(jccRefresh);
@@ -140,8 +143,10 @@ function WalletRoute() {
       }
 
       if (!res.ok) {
-        if (!opts?.silent)
+        if (!opts?.silent) {
+          setCheckNote("syncFailed");
           toast.error(("error" in res && res.error) || t("wallet.toast.syncFailed"));
+        }
         return;
       }
 
@@ -169,7 +174,14 @@ function WalletRoute() {
             }
           : {}),
       });
+      setCheckNote(null);
       if (!opts?.silent) toast.success(t("wallet.toast.synced", { n: res.transactions.length }));
+    } catch {
+      // Network or server-function failure: keep what we have and say so.
+      if (!opts?.silent) {
+        setCheckNote("syncFailed");
+        toast.error(t("wallet.toast.syncFailed"));
+      }
     } finally {
       setSyncing(false);
     }
@@ -182,13 +194,21 @@ function WalletRoute() {
   async function runPublicSync(o?: { manual?: boolean }) {
     const current = readPass();
     const cardUid = current.number.replace(/\D/g, "");
-    if (cardUid.length < 6) return;
+    if (cardUid.length < 6) {
+      if (o?.manual) setCheckNote("unreachable");
+      return;
+    }
     setCheckingPublic(true);
+    if (o?.manual) setCheckNote(null);
+    const startedAt = Date.now();
     try {
       const [verify, opts] = await Promise.all([
         verifyFn({ data: { cardNumber: cardUid } }).catch(() => null),
         optionsFn({ data: { cardNumber: cardUid } }).catch(() => null),
       ]);
+      // A captcha refusal comes back in a blink; hold the checking state a
+      // moment so the press visibly registers before the answer appears.
+      if (o?.manual) await holdAtLeast(startedAt, 600);
       const next: MotionPass = { ...readPass() };
       const useBalance = !next.jcc;
       let changed = false;
@@ -213,13 +233,20 @@ function WalletRoute() {
       if (changed) {
         update(next);
         setPublicState("ok");
+        // Passes came back but the balance did not: still tell the rider.
+        if (o?.manual) setCheckNote(verify?.ok || opts?.ok ? null : "unreachable");
         return;
       }
       const captcha =
         (verify && !verify.ok && verify.code === "captcha") ||
         (opts && !opts.ok && opts.code === "captcha");
       setPublicState(captcha ? "captcha" : "error");
-      if (o?.manual && !captcha) toast.error(r("pass.checkFailed"));
+      // Every failed manual check (captcha, http, card, network) gets the
+      // inline note with a Link button; the stored balance is untouched.
+      if (o?.manual) setCheckNote("unreachable");
+    } catch {
+      setPublicState("error");
+      if (o?.manual) setCheckNote("unreachable");
     } finally {
       setCheckingPublic(false);
     }
@@ -250,8 +277,14 @@ function WalletRoute() {
   }, [linked, hasCard]);
 
   async function handleLink(email: string, password: string): Promise<string | null> {
-    const r = await loginFn({ data: { email, password } });
+    let r: Awaited<ReturnType<typeof loginFn>>;
+    try {
+      r = await loginFn({ data: { email, password } });
+    } catch {
+      return t("wallet.toast.syncFailed");
+    }
     if (!r.ok) return r.error;
+    setCheckNote(null);
     const current = readPass();
     update({
       ...current,
@@ -327,11 +360,41 @@ function WalletRoute() {
         {hasCard ? (
           <>
             <section className="r-card r-card--pad r-rise flex items-start justify-between gap-3">
-              <button type="button" className="text-left min-w-0" onClick={checkBalance}>
-                <span className="r-lbl block">{r("pass.balance")}</span>
-                <span className="r-num-xl block mt-2">€{pass.balanceEur.toFixed(2)}</span>
-                <span className="r-lbl block mt-2">{checkedLine}</span>
-              </button>
+              <div className="min-w-0">
+                <button
+                  type="button"
+                  className="text-left min-w-0 block"
+                  onClick={checkBalance}
+                  disabled={checking}
+                  aria-busy={checking}
+                >
+                  <span className="r-lbl block">{r("pass.balance")}</span>
+                  <span className="r-num-xl block mt-2">€{pass.balanceEur.toFixed(2)}</span>
+                  <span className="r-lbl block mt-2">
+                    {checking ? `${r("pass.checking")}…` : checkedLine}
+                  </span>
+                </button>
+                <p className="r-lbl mt-2" role="status" aria-live="polite" data-testid="check-note">
+                  {!checking && checkNote ? (
+                    <>
+                      <span className="block" style={{ color: "#9c2f14" }}>
+                        {checkNote === "unreachable"
+                          ? r("pass.unreachable")
+                          : r("pass.syncFailedNote")}
+                      </span>
+                      {checkNote === "unreachable" && !linked ? (
+                        <button
+                          type="button"
+                          className="r-pill r-pill--sm r-pill--k mt-2"
+                          onClick={() => setEditing("link")}
+                        >
+                          {r("pass.linkJcc")}
+                        </button>
+                      ) : null}
+                    </>
+                  ) : null}
+                </p>
+              </div>
               <div className="flex flex-col items-end gap-2 shrink-0">
                 <a
                   className="r-pill r-pill--k r-pill--lg"
@@ -347,8 +410,19 @@ function WalletRoute() {
                   onClick={checkBalance}
                   disabled={checking}
                   aria-busy={checking}
+                  style={checking ? { opacity: 0.7 } : undefined}
                 >
-                  {checking ? r("pass.checking") : r("pass.check")}
+                  {checking ? (
+                    <>
+                      <span
+                        aria-hidden
+                        className="inline-block size-3.5 animate-spin rounded-full border-2 border-current border-t-transparent"
+                      />{" "}
+                      {r("pass.checking")}…
+                    </>
+                  ) : (
+                    r("pass.check")
+                  )}
                 </button>
               </div>
             </section>
@@ -465,6 +539,12 @@ function WalletRoute() {
 }
 
 const TOPUP_URL = "https://www.publictransport.com.cy/topup/page/topup-travel-card";
+
+/** Resolves once at least `ms` has passed since `startedAt`. */
+function holdAtLeast(startedAt: number, ms: number): Promise<void> {
+  const wait = ms - (Date.now() - startedAt);
+  return wait > 0 ? new Promise((res) => setTimeout(res, wait)) : Promise.resolve();
+}
 
 // "Thu 17 Dec" / "Πέμ 17 Δεκ" on the Cyprus clock, whatever the phone's zone.
 function cyShortDate(ms: number, locale: string): string {

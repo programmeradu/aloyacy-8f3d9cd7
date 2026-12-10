@@ -29,8 +29,8 @@ export function MotionCard({
     t("wallet.addYourName");
   const tierLabel = (pass.tier?.trim() || t("wallet.tierDefault")).toUpperCase();
   // Stored dates arrive as "24092036", "30/09/27" or a misread year; show
-  // DD/MM/YYYY or the blank placeholder so the rider re-enters it.
-  const validUntil = normalizeValidUntil(pass.validUntil) || " · / · / ·  · ";
+  // DD/MM/YYYY, or nothing at all when there is no valid date.
+  const validUntil = normalizeValidUntil(pass.validUntil);
 
   return (
     <div className="relative group">
@@ -95,19 +95,21 @@ export function MotionCard({
           </div>
 
           {/* Valid Until — directly under the printed "Ισχύει Μέχρι / Valid Until:" label */}
-          <div className="absolute text-center" style={{ top: "68%", left: "33%", width: "24%" }}>
-            <p
-              className="font-mono font-semibold"
-              style={{
-                fontSize: "clamp(8px, 2.4cqw, 12px)",
-                color: "#1a2a6c",
-                letterSpacing: "0.04em",
-                lineHeight: 1,
-              }}
-            >
-              {validUntil}
-            </p>
-          </div>
+          {validUntil ? (
+            <div className="absolute text-center" style={{ top: "68%", left: "33%", width: "24%" }}>
+              <p
+                className="font-mono font-semibold"
+                style={{
+                  fontSize: "clamp(8px, 2.4cqw, 12px)",
+                  color: "#1a2a6c",
+                  letterSpacing: "0.04em",
+                  lineHeight: 1,
+                }}
+              >
+                {validUntil}
+              </p>
+            </div>
+          ) : null}
 
           {/* Subtle gloss to sell the plastic */}
           <div
