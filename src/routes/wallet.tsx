@@ -7,7 +7,13 @@ import { RoamPage } from "@/components/roam/RoamPage";
 import { FrostButton } from "@/components/roam/FrostButton";
 import { Icon } from "@/components/roam/Icon";
 import { useRoamI18n } from "@/lib/roam-i18n";
-import { readPass, writePass, clearJccLink, type MotionPass } from "@/lib/motion-pass";
+import {
+  readPass,
+  writePass,
+  attachJccLink,
+  clearJccLink,
+  type MotionPass,
+} from "@/lib/motion-pass";
 import { jccLogin, jccRefresh, jccSync } from "@/lib/jcc.functions";
 import { verifyMotionCard, getMotionCardOptions } from "@/lib/publictransport.functions";
 import { computePassStatus, type PassStatus } from "@/lib/pass-status";
@@ -286,23 +292,32 @@ function WalletRoute() {
     if (!r.ok) return r.error;
     setCheckNote(null);
     const current = readPass();
-    update({
-      ...current,
-      holder: current.holder || `${r.profile.firstName} ${r.profile.lastName}`.trim(),
-      jcc: {
-        email: r.profile.email,
-        displayName: `${r.profile.firstName} ${r.profile.lastName}`.trim() || r.profile.email,
-        ...r.tokens,
-        linkedAt: Date.now(),
-      },
-    });
+    // attachJccLink keeps the card's own balance aside for a later unlink.
+    update(
+      attachJccLink(
+        {
+          ...current,
+          holder: current.holder || `${r.profile.firstName} ${r.profile.lastName}`.trim(),
+        },
+        {
+          email: r.profile.email,
+          displayName: `${r.profile.firstName} ${r.profile.lastName}`.trim() || r.profile.email,
+          ...r.tokens,
+          linkedAt: Date.now(),
+        },
+      ),
+    );
     // fire-and-forget initial sync
     setTimeout(() => void runSync(), 50);
     return null;
   }
 
   function handleUnlink() {
+    // Back to the card's own balance and stamp (or "Tap to check"), never
+    // the JCC figure stamped "just now".
     update(clearJccLink(readPass()));
+    setCheckNote(null);
+    setPublicState(null);
     toast(t("wallet.unlinkedToast"));
   }
 
@@ -319,7 +334,11 @@ function WalletRoute() {
     ? r("pass.checked", { when: ago(pass.balanceUpdatedAt) })
     : r("pass.tapCheck");
   const checking = syncing || checkingPublic;
-  const showLinkPrompt = !linked && publicState === "captcha";
+  // One link prompt only: the note under the balance, shown when a check the
+  // rider asked for failed or the public check hit its captcha wall.
+  const showUnreachable =
+    !checking && !linked && (checkNote === "unreachable" || publicState === "captcha");
+  const showSyncFailed = !checking && linked && checkNote === "syncFailed";
 
   const passStatus = useMemo(
     () => computePassStatus(pass.transactions ?? [], Date.now(), pass),
@@ -375,23 +394,23 @@ function WalletRoute() {
                   </span>
                 </button>
                 <p className="r-lbl mt-2" role="status" aria-live="polite" data-testid="check-note">
-                  {!checking && checkNote ? (
+                  {showUnreachable ? (
                     <>
                       <span className="block" style={{ color: "#9c2f14" }}>
-                        {checkNote === "unreachable"
-                          ? r("pass.unreachable")
-                          : r("pass.syncFailedNote")}
+                        {r("pass.unreachable")}
                       </span>
-                      {checkNote === "unreachable" && !linked ? (
-                        <button
-                          type="button"
-                          className="r-pill r-pill--sm r-pill--k mt-2"
-                          onClick={() => setEditing("link")}
-                        >
-                          {r("pass.linkJcc")}
-                        </button>
-                      ) : null}
+                      <button
+                        type="button"
+                        className="r-pill r-pill--sm r-pill--k mt-2"
+                        onClick={() => setEditing("link")}
+                      >
+                        {r("pass.linkJcc")}
+                      </button>
                     </>
+                  ) : showSyncFailed ? (
+                    <span className="block" style={{ color: "#9c2f14" }}>
+                      {r("pass.syncFailedNote")}
+                    </span>
                   ) : null}
                 </p>
               </div>
@@ -429,60 +448,49 @@ function WalletRoute() {
 
             {showPassStatus && passStatus ? <PassStatusCard status={passStatus} /> : null}
 
-            <section className="r-card r-rise">
-              {linked ? (
-                <div className="r-row r-me-row">
-                  <JccLogo className="h-9 w-9 shrink-0 rounded-md bg-white" />
-                  <div className="flex-1 min-w-0">
-                    <p className="r-t3 truncate">{r("pass.jccOn")}</p>
-                    <p className="r-lbl truncate">
-                      {pass.jcc?.displayName || pass.jcc?.email || pass.passName}
-                    </p>
+            {/* Hidden while the note above already offers the link, so the
+                page never shows two JCC prompts at once. */}
+            {linked || !showUnreachable ? (
+              <section className="r-card r-rise">
+                {linked ? (
+                  <div className="r-row r-me-row">
+                    <JccLogo className="h-9 w-9 shrink-0 rounded-md bg-white" />
+                    <div className="flex-1 min-w-0">
+                      <p className="r-t3 truncate">{r("pass.jccOn")}</p>
+                      <p className="r-lbl truncate">
+                        {pass.jcc?.displayName || pass.jcc?.email || pass.passName}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      className="r-pill r-pill--sm"
+                      onClick={() => void runSync()}
+                    >
+                      {syncing ? r("pass.checking") : r("pass.sync")}
+                    </button>
+                    <button
+                      type="button"
+                      className="r-pill r-pill--sm r-pill--o"
+                      onClick={handleUnlink}
+                    >
+                      {r("pass.unlink")}
+                    </button>
                   </div>
+                ) : (
                   <button
                     type="button"
-                    className="r-pill r-pill--sm"
-                    onClick={() => void runSync()}
+                    className="r-row r-me-row w-full text-left"
+                    onClick={() => setEditing("link")}
                   >
-                    {syncing ? r("pass.checking") : r("pass.sync")}
-                  </button>
-                  <button
-                    type="button"
-                    className="r-pill r-pill--sm r-pill--o"
-                    onClick={handleUnlink}
-                  >
-                    {r("pass.unlink")}
-                  </button>
-                </div>
-              ) : showLinkPrompt ? (
-                <button
-                  type="button"
-                  className="r-row r-me-row w-full text-left"
-                  onClick={() => setEditing("link")}
-                >
-                  <JccLogo className="h-9 w-9 shrink-0 rounded-md bg-white" />
-                  <span className="flex-1 min-w-0">
-                    <span className="block text-[16px] font-medium leading-tight">
-                      {r("pass.linkLive")}
+                    <JccLogo className="h-9 w-9 shrink-0 rounded-md bg-white" />
+                    <span className="flex-1 min-w-0 text-[16px] font-medium leading-tight">
+                      {r("pass.jcc")}
                     </span>
-                    <span className="r-lbl block mt-1">{r("pass.publicBlocked")}</span>
-                  </span>
-                  <Icon name="caret-right" size={16} style={{ color: "var(--r-mute)" }} />
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className="r-row r-me-row w-full text-left"
-                  onClick={() => setEditing("link")}
-                >
-                  <JccLogo className="h-9 w-9 shrink-0 rounded-md bg-white" />
-                  <span className="flex-1 min-w-0 text-[16px] font-medium leading-tight">
-                    {r("pass.jcc")}
-                  </span>
-                  <Icon name="caret-right" size={16} style={{ color: "var(--r-mute)" }} />
-                </button>
-              )}
-            </section>
+                    <Icon name="caret-right" size={16} style={{ color: "var(--r-mute)" }} />
+                  </button>
+                )}
+              </section>
+            ) : null}
 
             {pass.passes && pass.passes.length > 0 && (
               <div className="r-rise">

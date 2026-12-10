@@ -61,6 +61,10 @@ export type MotionPass = {
   // Optional — only set after a public sync has run.
   passes?: MotionPassOption[];
   passesUpdatedAt?: number;
+  // The card's own balance (public check or typed by the rider) as it stood
+  // when JCC was linked. JCC then owns balanceEur; unlinking restores this.
+  ownBalanceEur?: number;
+  ownBalanceUpdatedAt?: number;
 };
 
 const empty = (): MotionPass => ({
@@ -96,9 +100,29 @@ export function writePass(pass: MotionPass) {
   window.dispatchEvent(new Event("aloya:motionpass"));
 }
 
+/**
+ * Attach a JCC account. The card's own balance is kept aside so an unlink
+ * can put it back; relinking without an unlink keeps the first snapshot.
+ */
+export function attachJccLink(pass: MotionPass, link: JccLink): MotionPass {
+  const own = pass.jcc
+    ? { ownBalanceEur: pass.ownBalanceEur, ownBalanceUpdatedAt: pass.ownBalanceUpdatedAt }
+    : { ownBalanceEur: pass.balanceEur, ownBalanceUpdatedAt: pass.balanceUpdatedAt };
+  return { ...pass, ...own, jcc: link };
+}
+
 export function clearJccLink(pass: MotionPass): MotionPass {
   // Strip account-linked state but keep the card number and offline topups.
   const next: MotionPass = { ...pass, transactions: [], lastSyncAt: 0 };
+  if (pass.jcc) {
+    // While linked the balance and its stamp came from JCC. Put back the
+    // card's own balance from before the link; with none on record, show
+    // no balance and no stamp ("Tap to check") rather than a stale JCC one.
+    next.balanceEur = pass.ownBalanceEur ?? 0;
+    next.balanceUpdatedAt = pass.ownBalanceUpdatedAt ?? 0;
+  }
+  delete next.ownBalanceEur;
+  delete next.ownBalanceUpdatedAt;
   delete next.jcc;
   delete next.passName;
   delete next.passPeriodName;

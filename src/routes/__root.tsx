@@ -266,7 +266,7 @@ function RootComponent() {
         </div>
         <InstallPrompt />
         <MeSheet />
-        <Toaster position="top-center" />
+        <Toaster />
       </AuthProvider>
     </QueryClientProvider>
   );

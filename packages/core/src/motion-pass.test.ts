@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  attachJccLink,
   clearJccLink,
   formatCardNumber,
   maskedNumber,
@@ -74,6 +75,24 @@ describe("maskedNumber", () => {
   });
 });
 
+describe("attachJccLink", () => {
+  const link = {
+    email: "rider@example.com",
+    displayName: "Rider",
+    accessToken: "a",
+    refreshToken: "b",
+    expiresAt: 1,
+    linkedAt: 1,
+  };
+  it("keeps the first snapshot of the card's own balance on relink", () => {
+    const first = attachJccLink(pass({ balanceEur: 4.5, balanceUpdatedAt: 111 }), link);
+    const again = attachJccLink({ ...first, balanceEur: 17.2, balanceUpdatedAt: 999 }, link);
+    expect(again.ownBalanceEur).toBe(4.5);
+    expect(again.ownBalanceUpdatedAt).toBe(111);
+    expect(again.jcc).toEqual(link);
+  });
+});
+
 describe("clearJccLink", () => {
   it("drops the linked account and its synced transactions", () => {
     const linked = pass({
@@ -99,6 +118,43 @@ describe("clearJccLink", () => {
     expect(next.number).toBe("1234567890");
     expect(next.balanceEur).toBe(4.5);
     expect(next.topups).toHaveLength(1);
+  });
+
+  it("restores the card's own balance and stamp after a JCC sync replaced it", () => {
+    const link = {
+      email: "rider@example.com",
+      displayName: "Rider",
+      accessToken: "a",
+      refreshToken: "b",
+      expiresAt: 1,
+      linkedAt: 1,
+    };
+    const linked = attachJccLink(pass({ balanceEur: 4.5, balanceUpdatedAt: 111 }), link);
+    // JCC sync overwrote the balance with its own value and stamp.
+    const synced = { ...linked, balanceEur: 17.2, balanceUpdatedAt: 999 };
+    const next = clearJccLink(synced);
+    expect(next.balanceEur).toBe(4.5);
+    expect(next.balanceUpdatedAt).toBe(111);
+    expect(next.ownBalanceEur).toBeUndefined();
+    expect(next.ownBalanceUpdatedAt).toBeUndefined();
+  });
+
+  it("with no own balance on record, drops the JCC balance and its stamp", () => {
+    const linked = pass({
+      balanceEur: 17.2,
+      balanceUpdatedAt: 999,
+      jcc: {
+        email: "rider@example.com",
+        displayName: "Rider",
+        accessToken: "a",
+        refreshToken: "b",
+        expiresAt: 1,
+        linkedAt: 1,
+      },
+    });
+    const next = clearJccLink(linked);
+    expect(next.balanceEur).toBe(0);
+    expect(next.balanceUpdatedAt).toBe(0);
   });
 
   it("does not mutate the input", () => {

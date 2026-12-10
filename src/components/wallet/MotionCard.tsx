@@ -52,10 +52,20 @@ export function MotionCard({
             draggable={false}
           />
 
-          {/* QR sits inside the printed photo square (top-right) */}
+          {/* QR sits inside the printed photo square (top-right). The square's
+              border runs x 310–466 / y 71–231 on the 500×320 artwork; the
+              printed "Ισχύει Μέχρι/Valid Until:" label ends at x 308, so the
+              overlay must start right of 62% or it clips that label. Vertical
+              values allow for object-cover cropping the 1.5625 art to 1.586. */}
           <div
-            className="absolute bg-white"
-            style={{ top: "17%", left: "58%", width: "36%", height: "56%", padding: "2.2%" }}
+            className="absolute bg-white rounded-[1.2cqw]"
+            style={{
+              top: "22.4%",
+              left: "62.6%",
+              width: "30.6%",
+              height: "49.4%",
+              padding: "1.8%",
+            }}
             aria-label={t("wallet.qrAria")}
           >
             {qrSvg ? (
@@ -96,7 +106,10 @@ export function MotionCard({
 
           {/* Valid Until — directly under the printed "Ισχύει Μέχρι / Valid Until:" label */}
           {validUntil ? (
-            <div className="absolute text-center" style={{ top: "68%", left: "33%", width: "24%" }}>
+            <div
+              className="absolute text-center"
+              style={{ top: "66.5%", left: "38%", width: "23.6%" }}
+            >
               <p
                 className="font-mono font-semibold"
                 style={{

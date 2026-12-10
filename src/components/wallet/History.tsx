@@ -26,9 +26,11 @@ export function TopupHistory({ pass }: { pass: MotionPass }) {
                 <div>
                   <p className="text-[13px] text-ink">{t("wallet.history.topupRow")}</p>
                   <p className="mt-0.5 font-mono text-[10px] uppercase tracking-[0.18em] text-ink-soft">
+                    <span className="sr-only">, </span>
                     {fullDate(tx.at)}
                   </p>
                 </div>
+                <span className="sr-only">, </span>
                 <span className="font-sans font-medium text-[18px] text-ink tabular-nums tracking-[-0.02em]">
                   +€{tx.amountEur.toFixed(2)}
                 </span>
@@ -65,16 +67,27 @@ export function TransactionList({ transactions }: { transactions: MotionTxSnapsh
                   <p className="text-[13px] text-ink truncate">
                     {isTopup ? t("wallet.history.topupRow") : tx.typeName}
                     {tx.route && !isTopup ? (
-                      <span className="ml-2 font-mono text-[10px] uppercase tracking-[0.18em] text-ink-soft">
-                        {t("wallet.history.route", { code: tx.route })}
-                      </span>
+                      <>
+                        {/* Screen readers otherwise read "ValidationROUTE 22". */}
+                        <span className="sr-only">, </span>
+                        <span className="ml-2 font-mono text-[10px] uppercase tracking-[0.18em] text-ink-soft">
+                          {t("wallet.history.route", { code: tx.route })}
+                        </span>
+                      </>
                     ) : null}
                   </p>
-                  <p className="mt-0.5 text-[11px] text-ink-soft truncate">{tx.stopName}</p>
+                  {tx.stopName ? (
+                    <p className="mt-0.5 text-[11px] text-ink-soft truncate">
+                      <span className="sr-only">, </span>
+                      {tx.stopName}
+                    </p>
+                  ) : null}
                   <p className="mt-0.5 font-mono text-[10px] uppercase tracking-[0.18em] text-ink-soft">
+                    <span className="sr-only">, </span>
                     {fullDate(+new Date(tx.at))}
                   </p>
                 </div>
+                <span className="sr-only">, </span>
                 <span
                   className={`font-sans font-medium text-[16px] tabular-nums tracking-[-0.02em] shrink-0 ${
                     isPositive ? "text-aegean-deep" : "text-ink"

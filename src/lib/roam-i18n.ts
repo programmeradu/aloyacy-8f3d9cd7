@@ -252,8 +252,6 @@ const en = {
   "pass.unlink": "Unlink",
   "pass.renew": "Renew a pass",
   "pass.scan": "Scan your card",
-  "pass.linkLive": "Link JCC Smart for your live balance and trips",
-  "pass.publicBlocked": "The top-up site's balance check isn't answering right now.",
   "pass.checkFailed": "Couldn't check the balance right now",
   "pass.unreachable":
     "Couldn't reach the balance check right now. Link JCC Smart for your live balance.",
@@ -678,8 +676,6 @@ const el: Record<RoamKey, string> = {
   "pass.unlink": "Αποσύνδεση",
   "pass.renew": "Ανανέωση κάρτας διαδρομών",
   "pass.scan": "Σάρωση κάρτας",
-  "pass.linkLive": "Σύνδεσε το JCC Smart για ζωντανό υπόλοιπο και διαδρομές",
-  "pass.publicBlocked": "Ο έλεγχος υπολοίπου του ιστότοπου φόρτισης δεν απαντά αυτή τη στιγμή.",
   "pass.checkFailed": "Δεν ήταν δυνατός ο έλεγχος υπολοίπου τώρα",
   "pass.unreachable":
     "Δεν ήταν δυνατή η σύνδεση με τον έλεγχο υπολοίπου τώρα. Σύνδεσε το JCC Smart για ζωντανό υπόλοιπο.",
