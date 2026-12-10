@@ -216,7 +216,7 @@ export function demoTransactions(scenario: DemoScenario, now: number): MotionTx[
 
   type Row = { ago: number; type: string; typeName: string; price: number; pass?: boolean };
   const rows: Row[] = [
-    { ago: 10 * DAY + 2 * HOUR, type: "Topup", typeName: "Top-up", price: -50 },
+    { ago: 10 * DAY + 2 * HOUR, type: "Topup", typeName: "Top-up", price: -(passPrice + 16.6) },
     { ago: 9.5 * DAY, type: "EntryValidation", typeName: "Single fare", price: 2 },
     {
       ago: activatedDaysAgo * DAY,

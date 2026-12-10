@@ -132,6 +132,13 @@ describe("demoTransactions scenarios", () => {
     expect(txs[0].balanceEur).toBe(15.2);
   });
 
+  it("never runs the balance negative", () => {
+    for (const sc of ["ending", "active", "tomorrow", "expired"] as const) {
+      expect(demoTransactions(sc, NOW).every((x) => x.balanceEur >= 0)).toBe(true);
+    }
+    expect(demoTransactions("active", NOW)[0].balanceEur).toBe(19.2);
+  });
+
   it("is newest first with a running balance", () => {
     const txs = demoTransactions("ending", NOW);
     for (let i = 1; i < txs.length; i++) {
