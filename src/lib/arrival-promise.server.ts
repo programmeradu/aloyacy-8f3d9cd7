@@ -19,6 +19,7 @@ import { computeLeaveAdjustment, fetchCurrentWeather } from "@/lib/leave-time-ad
 import type { DelaySample, WeatherCoupling } from "@/lib/leave-time-adjuster";
 import { distanceM } from "@/lib/geo";
 import type { Itinerary } from "@/lib/itinerary-types";
+import { PROMISE_PLAN_VERSION } from "@/lib/arrival-promise-version";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { createLogger, serializeError } from "@/lib/logger";
 
@@ -272,8 +273,9 @@ export async function computePromisePlan(args: {
 
 /** Compact snapshot of the chosen itinerary stored on the promise row. */
 export function planSnapshot(it: Itinerary | null) {
-  if (!it) return {};
+  if (!it) return { planVersion: PROMISE_PLAN_VERSION };
   return {
+    planVersion: PROMISE_PLAN_VERSION,
     itineraryId: it.id,
     departureUnix: it.departureUnix,
     arrivalUnix: it.arrivalUnix,

@@ -414,6 +414,7 @@ function Plan() {
               origin={origin}
               destination={destination}
               sort={sort}
+              arriveByUnix={arriveByUnix}
             />
             <div className="r-legacy -mx-6 flex flex-col gap-3 px-6">
               {kapnosBlock}

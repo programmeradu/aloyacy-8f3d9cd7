@@ -50,4 +50,8 @@ export const trips = {
   "trips.presetUsual": "usual",
   "trips.planFailed": "Plan failed",
   "trips.placeFailed": "Couldn't open that place. Try another result.",
+  "trips.holdTitle": "Your arrive-by plan",
+  "trips.holdTitlePlural": "Your arrive-by plans",
+  "trips.holdLeave": "Set off {time}",
+  "trips.holdBus": "bus {time}",
 } as const;

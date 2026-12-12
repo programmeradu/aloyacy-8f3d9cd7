@@ -68,13 +68,16 @@ export function ItineraryResults({
   origin,
   destination,
   sort = "rec",
+  arriveByUnix = null,
 }: {
   results: Itinerary[];
   origin: Point;
   destination: Point;
   sort?: ResultSort;
+  /** Set for an arrive-by plan so "Recommended" keeps the latest on-time option first. */
+  arriveByUnix?: number | null;
 }) {
-  const ordered = sortItineraries(results, sort);
+  const ordered = sortItineraries(results, sort, arriveByUnix);
   return (
     <div className="flex flex-col gap-4">
       {ordered.map((it, i) => (

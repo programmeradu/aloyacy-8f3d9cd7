@@ -52,4 +52,8 @@ export const trips: Record<keyof typeof tripsEn, string> = {
   "trips.presetUsual": "συνήθως",
   "trips.planFailed": "Ο σχεδιασμός απέτυχε",
   "trips.placeFailed": "Δεν ήταν δυνατό να ανοίξει αυτό το μέρος. Δοκιμάστε άλλο αποτέλεσμα.",
+  "trips.holdTitle": "Το σχέδιο άφιξής σας",
+  "trips.holdTitlePlural": "Τα σχέδια άφιξής σας",
+  "trips.holdLeave": "Ξεκινήστε {time}",
+  "trips.holdBus": "λεωφορείο {time}",
 };

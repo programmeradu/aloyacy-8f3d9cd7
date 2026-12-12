@@ -41,6 +41,8 @@ export type PromiseLegSummary =
   | { kind: "wait"; durationSec: number; name: string };
 
 export type PromisePlanSnapshot = {
+  /** Planner generation that wrote this plan; older ones are re-planned on sight. */
+  planVersion?: number;
   itineraryId?: string;
   departureUnix?: number;
   arrivalUnix?: number;

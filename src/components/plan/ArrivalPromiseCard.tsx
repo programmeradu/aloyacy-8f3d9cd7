@@ -29,10 +29,12 @@ import {
   type ArrivalPromiseRow,
 } from "@/lib/arrival-promise.functions";
 import { useAuth } from "@/lib/useAuth";
+import { useI18n } from "@/lib/i18n";
 import { AuthSheet } from "@/components/AuthSheet";
 import arrivalHero from "@/assets/arrival-promise-hero.jpg";
 import { ArrivalShiftPanel } from "./ArrivalShiftPanel";
 import { bootstrapAnonymousAuth } from "@/lib/anon-auth";
+import { PROMISE_PLAN_VERSION } from "@/lib/arrival-promise-version";
 import {
   ARRIVAL_PROMISE_QUERY_KEY as QUERY_KEY,
   ensurePushDevice,
@@ -162,6 +164,7 @@ export function ArrivalPromiseCommit({
 
 export function ArrivalPromiseWatchList() {
   const { user } = useAuth();
+  const { t } = useI18n();
   const { data, isLoading } = useArrivalPromises(!!user);
   const promises = (data ?? []).filter((p) => p.status !== "cancelled" && p.status !== "done");
 
@@ -170,7 +173,7 @@ export function ArrivalPromiseWatchList() {
   return (
     <section className="space-y-3">
       <p className="text-[12px] font-semibold text-ink-soft">
-        {promises.length === 1 ? "Arrival you asked us to hold" : "Arrivals you asked us to hold"}
+        {promises.length === 1 ? t("trips.holdTitle") : t("trips.holdTitlePlural")}
       </p>
       {promises.map((p) => (
         <PromiseRow key={p.id} promise={p} />
@@ -180,6 +183,7 @@ export function ArrivalPromiseWatchList() {
 }
 
 function PromiseRow({ promise }: { promise: ArrivalPromiseRow }) {
+  const { t } = useI18n();
   const nowUnix = useNowUnix(15_000);
   const qc = useQueryClient();
   const cancel = useServerFn(cancelArrivalPromise);
@@ -196,10 +200,12 @@ function PromiseRow({ promise }: { promise: ArrivalPromiseRow }) {
   });
 
   // A one-shot refresh when the card first appears keeps a promise created on
-  // another device from showing a stale leave time.
+  // another device from showing a stale leave time. A plan saved by an older
+  // planner (before arrive-by searched near the deadline) is re-planned at once.
   useEffect(() => {
     const lastMs = promise.last_replan_at ? new Date(promise.last_replan_at).getTime() : 0;
-    if (Date.now() - lastMs > 10 * 60_000) refreshMutation.mutate();
+    const outdated = (promise.plan_json?.planVersion ?? 0) < PROMISE_PLAN_VERSION;
+    if (outdated || Date.now() - lastMs > 10 * 60_000) refreshMutation.mutate();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [promise.id]);
 
@@ -213,6 +219,12 @@ function PromiseRow({ promise }: { promise: ArrivalPromiseRow }) {
     scheduledLeaveUnix:
       ladder.find((r) => r.recommended)?.leaveByUnix ?? promise.plan_json?.departureUnix ?? null,
   });
+  // When the first bus leaves its stop, so "Set off 12:45 · bus 12:52" reads
+  // the same as the route card's "Leaves 12:45" and says why it is earlier.
+  const firstRide = (promise.plan_json?.legs ?? []).find((l) => l.kind === "ride");
+  const boardUnix =
+    ladder.find((r) => r.recommended)?.boardUnix ??
+    (firstRide?.kind === "ride" ? firstRide.boardUnix : undefined);
   const routes = (promise.plan_json?.legs ?? [])
     .map((l) => (l.kind === "ride" ? l.routeShort : null))
     .filter((r): r is string => Boolean(r));
@@ -276,7 +288,13 @@ function PromiseRow({ promise }: { promise: ArrivalPromiseRow }) {
         </>
       ) : (
         <p className="mt-3 font-display text-[22px] leading-none font-bold text-ink">
-          Leave {formatClock(promise.leave_by_unix)}
+          {t("trips.holdLeave", { time: formatClock(promise.leave_by_unix) })}
+          {boardUnix != null && boardUnix > promise.leave_by_unix ? (
+            <span className="font-sans text-[15px] font-semibold text-ink-soft">
+              {" · "}
+              {t("trips.holdBus", { time: formatClock(boardUnix) })}
+            </span>
+          ) : null}
           <span className="ml-2 align-middle font-sans text-[13px] font-semibold text-ink-soft">
             {countdownLabel(promise.leave_by_unix, nowUnix)}
           </span>

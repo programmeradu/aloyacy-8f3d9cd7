@@ -34,22 +34,56 @@ function itin(part: Partial<ItineraryLike> & { id: string }): ItineraryLike {
 }
 
 describe("leaveByUnixFor", () => {
-  it("subtracts every pre-ride leg from the first ride departure", () => {
+  it("is the itinerary's own start, the same time the route card shows", () => {
+    // Planner itineraries start with the walk to the stop: leave 12:45,
+    // walk 5 min, wait 2 min, bus 12:52. Never subtract the walk twice.
     const it = itin({
       id: "a",
       departureUnix: T,
       legs: [
         { kind: "walk", durationSec: 300 },
         { kind: "wait", durationSec: 120 },
-        { kind: "ride", routeShort: "30", durationSec: 1800 },
+        { kind: "ride", routeShort: "30", durationSec: 1800, board: { departureUnix: T + 420 } },
       ],
     });
-    expect(leaveByUnixFor(it)).toBe(T - 420);
+    expect(leaveByUnixFor(it)).toBe(T);
+  });
+
+  it("anchors on the bus when the plan starts with a long wait at the stop", () => {
+    const it = itin({
+      id: "live",
+      departureUnix: T,
+      legs: [
+        { kind: "walk", durationSec: 300 },
+        { kind: "wait", durationSec: 1500 },
+        { kind: "ride", routeShort: "30", durationSec: 1800, board: { departureUnix: T + 1800 } },
+      ],
+    });
+    expect(leaveByUnixFor(it)).toBe(T + 1500);
   });
 
   it("leaves immediately for a walk-only itinerary", () => {
     const it = itin({ id: "w", legs: [{ kind: "walk", durationSec: 900 }] });
     expect(leaveByUnixFor(it)).toBe(T);
+  });
+
+  it("carries the first bus time on the rung", () => {
+    const ladder = buildDepartureLadder(
+      [
+        itin({
+          id: "b",
+          departureUnix: T,
+          arrivalUnix: T + 3600,
+          legs: [
+            { kind: "walk", durationSec: 420 },
+            { kind: "ride", routeShort: "400", durationSec: 3000, board: { departureUnix: T + 420 } },
+          ],
+        }),
+      ],
+      T + 2 * 3600,
+    );
+    expect(ladder[0].leaveByUnix).toBe(T);
+    expect(ladder[0].boardUnix).toBe(T + 420);
   });
 });
 

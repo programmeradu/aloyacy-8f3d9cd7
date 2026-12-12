@@ -38,6 +38,8 @@ export type ItineraryLike = {
     kind: string;
     routeShort?: string;
     durationSec?: number;
+    /** Ride legs: when the bus leaves the stop. */
+    board?: { departureUnix?: number };
   }>;
   source?: string;
 };
@@ -46,6 +48,8 @@ export type LadderRung = {
   itineraryId: string;
   /** When the rider must physically set off (includes the access walk). */
   leaveByUnix: number;
+  /** When the first bus leaves its stop, when known. */
+  boardUnix?: number;
   arrivalUnix: number;
   /** Seconds between arriving and the target. Negative means late. */
   slackSec: number;
@@ -57,19 +61,36 @@ export type LadderRung = {
   recommended: boolean;
 };
 
+/** A wait at the first stop longer than this means the plan is anchored on "now", not on the bus. */
+const LEAVE_REBASE_WAIT_SEC = 8 * 60;
+
 /**
- * Where the rider must set off from: departure of the first ride minus every
- * walk/wait leg that happens before it. Walk-only trips leave immediately.
+ * When the rider sets off. The planner's `departureUnix` is already the start
+ * of the first leg (the walk to the stop), so it is the leave time as is: the
+ * same "Leaves 12:45" the route card shows. Subtracting the walk again here
+ * once told riders to leave seven minutes before the card did.
+ *
+ * Only when the plan starts with a long wait at the stop (a live option
+ * anchored on "now") is the leave time moved to the bus minus the walk, the
+ * same rule the timetable planner uses to re-base its options.
  */
 export function leaveByUnixFor(it: ItineraryLike): number {
-  let preRideSec = 0;
+  const boardUnix = firstBoardUnixFor(it);
+  if (boardUnix == null) return it.departureUnix;
+  let walkSec = 0;
   for (const leg of it.legs) {
     if (leg.kind === "ride") break;
-    preRideSec += typeof leg.durationSec === "number" ? leg.durationSec : 0;
+    if (leg.kind === "walk" && typeof leg.durationSec === "number") walkSec += leg.durationSec;
   }
-  const firstRide = it.legs.find((l) => l.kind === "ride");
-  if (!firstRide) return it.departureUnix;
-  return it.departureUnix - preRideSec;
+  const leave = boardUnix - walkSec;
+  return leave - it.departureUnix > LEAVE_REBASE_WAIT_SEC ? leave : it.departureUnix;
+}
+
+/** When the first bus of the trip leaves its stop, or null for a walk-only trip. */
+export function firstBoardUnixFor(it: ItineraryLike): number | null {
+  const ride = it.legs.find((l) => l.kind === "ride");
+  const t = ride?.board?.departureUnix;
+  return typeof t === "number" && Number.isFinite(t) ? t : null;
 }
 
 export function routeChain(it: ItineraryLike): string[] {
@@ -112,9 +133,11 @@ export function buildDepartureLadder(
     if (seen.has(bucket)) continue;
     seen.add(bucket);
     const slackSec = targetArrivalUnix - it.arrivalUnix;
+    const boardUnix = firstBoardUnixFor(it);
     all.push({
       itineraryId: it.id,
       leaveByUnix,
+      ...(boardUnix != null ? { boardUnix } : {}),
       arrivalUnix: it.arrivalUnix,
       slackSec,
       verdict: verdictFor(slackSec, marginSec),

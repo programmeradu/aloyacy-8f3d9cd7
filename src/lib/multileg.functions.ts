@@ -26,6 +26,13 @@ import { withTimeout } from "./server-cache";
 import { overlayLiveOnScheduled, sanitizeClientItineraries } from "./schedule-overlay.server";
 import { egressMeters, rankPenaltySec } from "@aloya/core/plan-score";
 import { airportFor } from "./plan-airports";
+import {
+  arriveByProbeBases,
+  arriveByScore,
+  fastestTravelSec,
+  filterDominatedArriveBy,
+  mergeTrips,
+} from "@aloya/core/arrive-by";
 import { stopsShortOfAirport } from "./raptor-direct";
 
 const log = createLogger("multileg");
@@ -150,7 +157,7 @@ function pruneAirportTransferNoise(itineraries: Itinerary[]): Itinerary[] {
  * least 5 min sooner. Otherwise it is the same trip with a change bolted on
  * (a 0 min hop to skip a short walk).
  */
-function dropAddedTail(its: Itinerary[]): Itinerary[] {
+function dropAddedTail(its: Itinerary[], sameDepartureWithinSec?: number): Itinerary[] {
   const sig = (it: Itinerary) =>
     it.legs.filter((l): l is RideLeg => l.kind === "ride").map((r) => `${r.routeId}|${r.board.stopId}`);
   const sigs = its.map(sig);
@@ -160,6 +167,10 @@ function dropAddedTail(its: Itinerary[]): Itinerary[] {
       if (j === i) return false;
       const sy = sigs[j];
       if (sy.length === 0 || sy.length >= sx.length) return false;
+      // Arrive-by merges several searches: the 12:45 and the 15:30 of the same
+      // line are different trips, so only compare options that leave together.
+      if (sameDepartureWithinSec != null && Math.abs(firstBoard(x) - firstBoard(y)) > sameDepartureWithinSec)
+        return false;
       for (let k = 0; k < sy.length; k++) if (sy[k] !== sx[k]) return false;
       return x.arrivalUnix > y.arrivalUnix - 5 * 60;
     });
@@ -328,6 +339,40 @@ export const planMultiLeg = createServerFn({ method: "POST" })
         log.warn("scheduled planner failed", { err: (e as Error).message });
         return null;
       });
+    // Arrive-by: the timetable search only runs forwards, so one search from
+    // now returns the earliest trips (a 14:03 arrival for "by 17:00"). Search
+    // again from just before the latest moment the quickest trip could leave,
+    // and let the arrive-by ranking below pick the latest on-time option.
+    const arriveByOnly = !!data.arriveByUnix && !data.departAtUnix;
+    const serverScheduledArriveBy = async (): Promise<SchedR> => {
+      const first = await serverScheduled();
+      if (!first || !arriveByOnly || !data.arriveByUnix) return first;
+      const bases = arriveByProbeBases({
+        deadlineUnix: data.arriveByUnix,
+        firstBaseUnix: departureUnix ?? nowSec,
+        fastestTravelSec: fastestTravelSec(first.itineraries),
+        maxProbes: 2,
+      });
+      const extra: Itinerary[][] = [];
+      for (const base of bases) {
+        const r = await withTimeout(
+          planMultiLegScheduled(data.from, data.to, {
+            departureUnix: base,
+            explicitTime: true,
+            date: localDateForUnix(data.arriveByUnix),
+            accessibilityPrefs: {
+              requireSafeCrossing: data.a11y?.stepFree ?? false,
+              requireWheelchair: data.a11y?.lowFloor ?? false,
+            },
+          }).catch(() => null),
+          6_000,
+          null,
+        );
+        if (r?.itineraries.length) extra.push(r.itineraries);
+      }
+      if (extra.length === 0) return first;
+      return { ...first, itineraries: mergeTrips(first.itineraries, ...extra) };
+    };
     const schedPromise: Promise<SchedR> =
       (mode === "scheduled" || mode === "both") && data.clientScheduled
         ? (async (): Promise<SchedR> => {
@@ -346,7 +391,7 @@ export const planMultiLeg = createServerFn({ method: "POST" })
               if (checked === null) verified = "timeout";
               else if (checked.length > 0) its = checked.map(rebaseToLeave);
               else {
-                const server = await serverScheduled();
+                const server = await serverScheduledArriveBy();
                 if (server && server.itineraries.length > 0) {
                   return {
                     ...server,
@@ -370,7 +415,7 @@ export const planMultiLeg = createServerFn({ method: "POST" })
             };
           })()
         : mode === "scheduled" || mode === "both"
-        ? serverScheduled()
+        ? serverScheduledArriveBy()
         : Promise.resolve(null);
 
     const [liveResult, schedResult] = await Promise.all([livePromise, schedPromise]);
@@ -429,7 +474,9 @@ export const planMultiLeg = createServerFn({ method: "POST" })
         dropped.departAt++;
         continue;
       }
-      const key = rideKey(it);
+      // Arrive-by results come from several searches; the same line at a
+      // different time is a different option, not a duplicate.
+      const key = arriveByOnly ? `${rideKey(it)}@${firstBoard(it)}` : rideKey(it);
       const existing = dedup.get(key);
       if (
         !existing ||
@@ -473,7 +520,12 @@ export const planMultiLeg = createServerFn({ method: "POST" })
     // Only its best departure is kept, and it is ranked like everything else.
     const isCoach = (it: Itinerary) => it.legs.some((l) => l.kind === "ride" && l.routeId.startsWith("kapnos:"));
     const coach = pool.filter(isCoach).sort((a, b) => a.score - b.score).slice(0, 1);
-    let kept = dropAddedTail([...filterDominated(pool.filter((it) => !isCoach(it))), ...coach]);
+    const deadline = arriveByOnly ? (data.arriveByUnix as number) : null;
+    const front =
+      deadline != null
+        ? filterDominatedArriveBy(pool.filter((it) => !isCoach(it)), deadline)
+        : filterDominated(pool.filter((it) => !isCoach(it)));
+    let kept = dropAddedTail([...front, ...coach], deadline != null ? 10 * 60 : undefined);
     const prunedMediocre = afterDedup - kept.length;
 
     // Learning loop: penalise transfer itineraries when riders have
@@ -503,6 +555,17 @@ export const planMultiLeg = createServerFn({ method: "POST" })
     for (const it of kept) {
       it.score += rankPenaltySec(it, { airportShort: stopsShortOfAirport(it, destAirport) });
     }
+    // Arrive-by ranks on how close to the deadline an option lands (the
+    // latest on-time arrival wins), with the same change and walk penalties.
+    // Anything late ranks after every on-time option, and is dropped when
+    // something does arrive on time.
+    if (deadline != null) {
+      for (const it of kept) {
+        const penalty = it.score - (it.arrivalUnix - nowSec);
+        it.score = arriveByScore(it, deadline, penalty);
+      }
+      if (kept.some((it) => it.arrivalUnix <= deadline)) kept = kept.filter((it) => it.arrivalUnix <= deadline);
+    }
 
     if (data.a11y && (data.a11y.stepFree || data.a11y.lowFloor)) {
       const access = await withTimeout(
@@ -516,7 +579,7 @@ export const planMultiLeg = createServerFn({ method: "POST" })
       if (filtered.length > 0) kept = filtered;
     }
 
-    kept.sort((a, b) => a.score - b.score);
+    kept.sort((a, b) => a.score - b.score || b.departureUnix - a.departureUnix || a.transfers - b.transfers);
     kept = dropNearDuplicates(kept);
 
     // Aim for three distinct options. When the network only produced one or

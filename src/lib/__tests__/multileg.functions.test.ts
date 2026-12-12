@@ -9,6 +9,9 @@ const state = {
   live: { itineraries: [] as Itinerary[], diagnostics: undefined as unknown },
   liveThrows: null as Error | null,
   sched: { itineraries: [] as Itinerary[], diagnostics: { x: 1 } as unknown },
+  /** When set, the timetable mock behaves like a forward search: the first
+   *  `perSearch` options leaving at or after the requested departure. */
+  timetable: null as null | { all: Itinerary[]; perSearch: number },
   schedThrows: null as Error | null,
   skips: 0,
 };
@@ -29,8 +32,16 @@ vi.mock("../journey-multileg.server", () => ({
 }));
 
 vi.mock("../journey-scheduled.server", () => ({
-  planMultiLegScheduled: vi.fn(async () => {
+  planMultiLegScheduled: vi.fn(async (_f: unknown, _t: unknown, opts?: { departureUnix?: number }) => {
     if (state.schedThrows) throw state.schedThrows;
+    if (state.timetable) {
+      const base = opts?.departureUnix ?? 0;
+      const its = state.timetable.all
+        .filter((it) => it.departureUnix >= base)
+        .slice(0, state.timetable.perSearch)
+        .map((it) => ({ ...it }));
+      return { itineraries: its, diagnostics: state.sched.diagnostics };
+    }
     return { itineraries: state.sched.itineraries, diagnostics: state.sched.diagnostics };
   }),
   localDateForUnix: (unix: number) => {
@@ -111,6 +122,7 @@ describe("planMultiLeg", () => {
     state.liveThrows = null;
     state.sched = { itineraries: [], diagnostics: { x: 1 } };
     state.schedThrows = null;
+    state.timetable = null;
     state.skips = 0;
     accessState.byStop = {};
     vi.useRealTimers();
@@ -345,5 +357,47 @@ describe("planMultiLeg", () => {
       departAtUnix: farFuture,
     });
     expect(out.mode).toBe("scheduled");
+  });
+  it("arrive-by: picks the latest option that still arrives by the deadline, not the earliest bus", async () => {
+    const now = Math.floor(Date.now() / 1000);
+    const m = 60;
+    // Like "by 17:00" asked at 12:19: the 12:45 bus lands 14:03, the 15:22
+    // lands 16:40, the 15:52 lands 17:10 (late).
+    const trip = (id: string, depMin: number, arrMin: number) => {
+      const base = makeItinerary({ id });
+      const ride = base.legs[0] as RideLeg;
+      return makeItinerary({
+        id,
+        source: "estimated",
+        departureUnix: now + depMin * m,
+        arrivalUnix: now + arrMin * m,
+        totalDurationSec: (arrMin - depMin) * m,
+        transfers: 1,
+        legs: [
+          {
+            ...ride,
+            routeId: "9:400",
+            routeShort: "400",
+            board: { ...ride.board, departureUnix: now + (depMin + 7) * m },
+            alight: { ...ride.alight, arrivalUnix: now + arrMin * m },
+          },
+        ],
+      });
+    };
+    const early = trip("early", 26, 104);
+    const good = trip("good", 183, 261);
+    const late = trip("late", 213, 291);
+    state.timetable = { all: [early, good, late], perSearch: 1 };
+    const deadline = now + 281 * m;
+    const out = await callServerFn(planMultiLeg, {
+      from: NICOSIA,
+      to: LIMASSOL,
+      mode: "scheduled",
+      arriveByUnix: deadline,
+    });
+    const ids = out.itineraries.map((i) => i.id);
+    expect(ids[0]).toBe("good");
+    expect(ids).not.toContain("late");
+    expect(out.itineraries.every((i) => i.arrivalUnix <= deadline)).toBe(true);
   });
 });

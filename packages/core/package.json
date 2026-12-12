@@ -18,6 +18,10 @@
       "types": "./src/airport-cost.ts",
       "default": "./src/airport-cost.ts"
     },
+    "./arrive-by": {
+      "types": "./src/arrive-by.ts",
+      "default": "./src/arrive-by.ts"
+    },
     "./arrival-promise": {
       "types": "./src/arrival-promise.ts",
       "default": "./src/arrival-promise.ts"

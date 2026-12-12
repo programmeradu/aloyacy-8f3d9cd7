@@ -5,6 +5,7 @@ import { useEffect } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { msUntilReplan } from "@aloya/core/plan-signals";
+import { arriveByProbeBases, fastestTravelSec, mergeTrips } from "@aloya/core/arrive-by";
 import { planMultiLeg } from "@/lib/multileg.functions";
 import type { Itinerary } from "@/lib/itinerary-types";
 import type { Point, TimeIntent } from "@/lib/plan-types";
@@ -181,13 +182,40 @@ async function planTimetableLocally(
   }
   const run = async () => {
     const mod = await import("@/lib/schedule-client");
-    const r = await mod.planScheduledOnClient(origin, destination, {
-      departureUnix,
-      explicitTime: !!(departAtUnix || arriveByUnix),
-      date: arriveByUnix ? mod.ymdForUnix(arriveByUnix) : undefined,
-      stepFree: a11y?.stepFree,
-      lowFloor: a11y?.lowFloor,
-    });
+    const planFrom = (base: number | undefined) =>
+      mod.planScheduledOnClient(origin, destination, {
+        departureUnix: base,
+        explicitTime: !!(departAtUnix || arriveByUnix),
+        date: arriveByUnix ? mod.ymdForUnix(arriveByUnix) : undefined,
+        stepFree: a11y?.stepFree,
+        lowFloor: a11y?.lowFloor,
+      });
+    const r = await planFrom(departureUnix);
+    // Arrive-by: one forward search from now only finds the earliest trips.
+    // Search again from just before the latest moment the quickest trip could
+    // leave, so the Worker can rank the latest option that is still on time.
+    if (arriveByUnix && !departAtUnix && departureUnix) {
+      const bases = arriveByProbeBases({
+        deadlineUnix: arriveByUnix,
+        firstBaseUnix: departureUnix,
+        fastestTravelSec: fastestTravelSec(r.itineraries),
+      });
+      const extra: Itinerary[][] = [];
+      for (const base of bases) {
+        try {
+          const more = await planFrom(base);
+          if (more.serviceDate === r.serviceDate) extra.push(more.itineraries);
+        } catch {
+          // One extra search failing leaves the others standing.
+        }
+      }
+      if (extra.length > 0) {
+        // The Worker verifies every walk it is sent, so keep the payload
+        // modest. The later searches hold the on-time candidates: they go first.
+        const merged = mergeTrips(...extra, r.itineraries).slice(0, 24);
+        return { itineraries: merged, serviceDate: r.serviceDate };
+      }
+    }
     return { itineraries: r.itineraries, serviceDate: r.serviceDate };
   };
   try {
